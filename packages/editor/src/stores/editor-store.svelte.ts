@@ -10,7 +10,6 @@ import { type CaptionStyle, DEFAULT_CAPTION_STYLE } from "@recast/captions";
 import { backgroundNeedsShadow, migrateBackgroundValue } from "@recast/design/backgrounds";
 import {
 	cameraOverlayFromState,
-	clampPlacement,
 	keyframesFromMotionSegments,
 } from "../components/_components/camera-overlay.logic";
 import { resolveTokenRgb, resolveTokenRgba } from "../lib/annotations/canvas-tokens";
