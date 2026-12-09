@@ -54,3 +54,6 @@ apps/desktop/src-tauri/tests/goldens/*.png
 packages/engine/wasm/*.js
 packages/engine/wasm/*.wasm
 packages/engine/wasm/*.wasm.d.ts
+
+# tauri-typegen cache next to its committed output
+apps/desktop/bindings/.typecache

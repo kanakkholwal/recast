@@ -17,6 +17,7 @@
 			"!**/src-tauri/target",
 			"!packages/engine/wasm",
 			"!**/src-tauri/gen",
+			"!apps/desktop/bindings",
 			"!**/pnpm-lock.yaml",
 			"!**/*.min.js",
 			"!apps/desktop/src/app.css",

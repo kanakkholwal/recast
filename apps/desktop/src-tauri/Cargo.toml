@@ -43,6 +43,8 @@ image = "0.25.10"
 
 [build-dependencies]
 tauri-build = { version = "~2.6", features = [] }
+# Generates ../bindings (TS types + invoke wrappers) from the #[tauri::command]s on every build.
+tauri-typegen = "0.5.3"
 
 [dependencies]
 # Every screen, window and camera capture in the app, on all three platforms.

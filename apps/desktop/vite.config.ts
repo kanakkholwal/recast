@@ -1,8 +1,8 @@
+import adapter from "@sveltejs/adapter-static";
 import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, searchForWorkspaceRoot } from "vite";
 import pkg from "./package.json" with { type: "json" };
-import adapter from "@sveltejs/adapter-static";
 
 export default defineConfig({
 	plugins: [
@@ -12,6 +12,8 @@ export default defineConfig({
 			adapter: adapter({ fallback: "index.html" }),
 			alias: {
 				$components: "src/components",
+				// tauri-typegen output; import `$bindings/commands` or `/types`, never the index (0.5.3's events.ts is invalid TS).
+				$bindings: "bindings",
 				$utils: "src/utils",
 				$hooks: "src/lib/hooks",
 				$constants: "src/constants",

@@ -5,6 +5,9 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         link_clang_runtime();
     }
+    // Config lives in tauri.conf.json under `plugins.typegen`.
+    tauri_typegen::BuildSystem::generate_at_build_time()
+        .expect("generate TypeScript bindings from the Tauri commands");
     tauri_build::build()
 }
 
