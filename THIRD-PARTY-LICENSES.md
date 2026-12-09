@@ -32,7 +32,7 @@ components (x264 among them):
 | Platform | Source | Build |
 | --- | --- | --- |
 | Windows | [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) | `ffmpeg-release-essentials` |
-| macOS | [evermeet.cx](https://evermeet.cx/ffmpeg/) | universal2 release |
+| macOS | [evermeet.cx](https://evermeet.cx/ffmpeg/), re-hosted on the [`ffmpeg-macos-9.0.1`](https://github.com/kanakkholwal/recast/releases/tag/ffmpeg-macos-9.0.1) prerelease | 9.0.1 x86_64 release (Rosetta on Apple Silicon) |
 | Linux | [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) | `linux64-gpl` |
 
 FFmpeg is © the FFmpeg developers, licensed under the
