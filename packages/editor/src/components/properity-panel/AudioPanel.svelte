@@ -17,7 +17,7 @@ import {
 	FADE_PRESETS,
 	type FadePreset,
 } from "./audio-panel.logic";
-import NumberField from "./NumberField.svelte";
+import { NumberField } from "@recast/ui/number-field";
 import PanelSection from "./PanelSection.svelte";
 import PropRow from "./PropRow.svelte";
 import PropSelect from "./PropSelect.svelte";

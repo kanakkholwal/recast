@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampValue, dragDelta, formatValue, parseInputValue } from "./draggable-value.logic";
+import { clampValue, dragDelta, formatValue, parseInputValue } from "@recast/ui/number-field-logic";
 
 describe("clampValue", () => {
 	it("passes through without bounds", () => {

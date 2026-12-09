@@ -25,7 +25,7 @@ import {
 	splitSideOptions,
 } from "./camera-panel.logic";
 import EasingControl from "./EasingControl.svelte";
-import NumberField from "./NumberField.svelte";
+import { NumberField } from "@recast/ui/number-field";
 import PanelSection from "./PanelSection.svelte";
 import PropRow from "./PropRow.svelte";
 import PropSelect from "./PropSelect.svelte";

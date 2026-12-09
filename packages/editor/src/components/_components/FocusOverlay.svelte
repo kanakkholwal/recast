@@ -18,12 +18,11 @@ import {
 
 interface Props {
 	store: EditorStore;
-	videoEl: HTMLVideoElement | null;
 	/** The container wrapping the WebGL preview, which we stretch to fit its rect. */
 	targetEl: HTMLElement | null;
 }
 
-let { store, videoEl, targetEl }: Props = $props();
+let { store, targetEl }: Props = $props();
 
 let canvasEl: HTMLCanvasElement | null = $state(null);
 let rafHandle: number | null = null;

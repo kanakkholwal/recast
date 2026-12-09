@@ -6,7 +6,7 @@ import {
 	type Easing,
 	sampleCurve,
 } from "../../lib/easing/cubic-bezier";
-import DraggableValue from "../properity-panel/DraggableValue.svelte";
+import { NumberField } from "@recast/ui/number-field";
 import PropRow from "../properity-panel/PropRow.svelte";
 
 interface Props {
@@ -283,9 +283,10 @@ function fieldBounds(field: keyof Easing) {
     ["End", "x2", "y2"],
   ] as const as [rowLabel, xf, yf] (rowLabel)}
     <PropRow label={rowLabel}>
-      <DraggableValue
+      <NumberField
         class="flex-1"
         label="X"
+        glyph="X"
         value={value[xf]}
         min={fieldBounds(xf).min}
         max={fieldBounds(xf).max}
@@ -295,9 +296,10 @@ function fieldBounds(field: keyof Easing) {
         onInput={(n) => setField(xf, n)}
         onCommit={(n) => setField(xf, n)}
       />
-      <DraggableValue
+      <NumberField
         class="flex-1"
         label="Y"
+        glyph="Y"
         value={value[yf]}
         min={fieldBounds(yf).min}
         max={fieldBounds(yf).max}

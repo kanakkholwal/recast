@@ -60,7 +60,7 @@ import {
 	type TrackItem,
 } from "../../../lib/timeline/view-model";
 import type { EditorStore } from "../../../stores/editor-store.svelte";
-import NumberField from "../../properity-panel/NumberField.svelte";
+import { NumberField } from "@recast/ui/number-field";
 import PropRow from "../../properity-panel/PropRow.svelte";
 import { effectiveFps } from "./timeline-helpers";
 
