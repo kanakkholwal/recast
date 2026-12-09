@@ -499,7 +499,14 @@ function onTimelineHandleKey(event: KeyboardEvent) {
 								: ''}"
 						></div>
 					</div>
-					<TimelineCanvas {store} {videoEl} {tileProvider} {filmstripVersion} bind:loopEnabled />
+					<TimelineCanvas
+							{store}
+							{videoEl}
+							{tileProvider}
+							{filmstripVersion}
+							readOnly={timelineReadOnly}
+							bind:loopEnabled
+						/>
 				</div>
 			</div>
 		{/if}
