@@ -29,7 +29,7 @@ export const KIND_META: Record<ChangeKind, { label: string; icon: IconComponent;
 export const RELEASES: readonly ChangelogRelease[] = [
 	{
 		version: '0.4.7',
-		date: '2026-09-12',
+		date: '2026-12-09',
 		highlights: [
 			'Projects are saved as folders, with the edit list in a readable `project.rcx` you can diff, keep in git or edit by hand.',
 			'Agents connected over MCP can check a project, read its transcript and frames, remove silences and add zooms, then propose the result for you to review.',
@@ -51,10 +51,12 @@ export const RELEASES: readonly ChangelogRelease[] = [
 			{ kind: 'changed', summary: 'Edits are committed to a journal inside the project, so an interrupted session is replayed the next time it opens. The separate recovery copy is gone.' },
 			{ kind: 'changed', summary: 'Projects that use camera layouts, pointer dodging, graphics components, 3D tilt, lighting, bindings or compositions always export through the engine, whether or not "Export in the background" is on. The legacy exporter cannot draw them.' },
 			{ kind: 'changed', summary: 'Text the engine draws uses the installed font or downloads the Google font of the same name, so it matches the preview. An export whose font cannot be found anywhere stops and names the font instead of leaving the text blank.' },
+			{ kind: 'changed', summary: 'A recording opened from your file manager opens in the same window as one opened from the Recordings page.' },
 			{ kind: 'fixed', summary: '"Export in the background" had no effect on exports started from the editor, which always used the legacy exporter.' },
 			{ kind: 'fixed', summary: 'An annotation or zoom did not show on the frame where you placed it until the playhead moved forward a little.' },
 			{ kind: 'fixed', summary: 'Times in the annotation and zoom panels did not match the playhead once a project had cuts or speed changes.' },
 			{ kind: 'fixed', summary: 'A text annotation that could not be drawn was left out of the export without a word. You now get a warning.' },
+			{ kind: 'fixed', summary: 'The timeline accepted edits while an agent was changing the project. It now blocks them until the agent finishes; playing, scrubbing and zooming still work.' },
 		],
 	},
 	{
