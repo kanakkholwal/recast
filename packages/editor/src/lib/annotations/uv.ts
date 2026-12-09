@@ -22,63 +22,63 @@ export function compositionWidth(
 	return metadata.width + padPx * 2;
 }
 
+type Geometry = ReturnType<typeof computeCanvasGeometry>;
+type MetadataSize = Pick<VideoMetadata, "width" | "height"> | null | undefined;
+
+// Scales a canvas-space rect picked from the geometry into the container; the whole container when there is no geometry yet.
+function containerRect(
+	[containerW, containerH]: [number, number],
+	metadata: MetadataSize,
+	paddingPercent: number,
+	outputAspect: OutputAspect,
+	pick: (geom: Geometry) => Rect,
+): Rect {
+	const whole = { x: 0, y: 0, w: containerW, h: containerH };
+	if (!metadata || containerW <= 0 || containerH <= 0) return whole;
+	const geom = computeCanvasGeometry(metadata.width, metadata.height, paddingPercent, outputAspect);
+	if (geom.canvasW <= 0 || geom.canvasH <= 0) return whole;
+	const sx = containerW / geom.canvasW;
+	const sy = containerH / geom.canvasH;
+	const r = pick(geom);
+	return { x: r.x * sx, y: r.y * sy, w: r.w * sx, h: r.h * sy };
+}
+
 /**
- * Device-pixel rect of the video region inside a `containerW × containerH`
- * element. The container's aspect tracks `outputAspect`, so source-pixel offsets
- * map through `containerW / canvasW` linearly. `outputAspect` defaults to the v1
- * "source matches input" model for callers that don't pass it.
+ * Device-pixel rect of the video region inside a `containerW × containerH` element.
+ * `outputAspect` defaults to the v1 "source matches input" model.
  */
 export function videoRectPx(
 	containerW: number,
 	containerH: number,
-	metadata: Pick<VideoMetadata, "width" | "height"> | null | undefined,
+	metadata: MetadataSize,
 	paddingPercent: number,
 	outputAspect: OutputAspect = "source",
 ): Rect {
-	if (!metadata || containerW <= 0 || containerH <= 0) {
-		return { x: 0, y: 0, w: containerW, h: containerH };
-	}
-	const geom = computeCanvasGeometry(metadata.width, metadata.height, paddingPercent, outputAspect);
-	if (geom.canvasW <= 0 || geom.canvasH <= 0) {
-		return { x: 0, y: 0, w: containerW, h: containerH };
-	}
-	const sx = containerW / geom.canvasW;
-	const sy = containerH / geom.canvasH;
-	return {
-		x: geom.videoX * sx,
-		y: geom.videoY * sy,
-		w: geom.videoW * sx,
-		h: geom.videoH * sy,
-	};
+	return containerRect([containerW, containerH], metadata, paddingPercent, outputAspect, (g) => ({
+		x: g.videoX,
+		y: g.videoY,
+		w: g.videoW,
+		h: g.videoH,
+	}));
 }
 
 /**
  * Device-pixel rect of the full composition FRAME (source + padding) inside the
- * container. This is what frame-anchored annotations (and captions) map onto,
- * so 0..1 spans the padded output frame rather than just the video.
+ * container: what frame-anchored annotations and captions map 0..1 onto.
  */
 export function compositionRectPx(
 	containerW: number,
 	containerH: number,
-	metadata: Pick<VideoMetadata, "width" | "height"> | null | undefined,
+	metadata: MetadataSize,
 	paddingPercent: number,
 	outputAspect: OutputAspect = "source",
 ): Rect {
-	if (!metadata || containerW <= 0 || containerH <= 0) {
-		return { x: 0, y: 0, w: containerW, h: containerH };
-	}
-	const geom = computeCanvasGeometry(metadata.width, metadata.height, paddingPercent, outputAspect);
-	if (geom.canvasW <= 0 || geom.canvasH <= 0) {
-		return { x: 0, y: 0, w: containerW, h: containerH };
-	}
-	const sx = containerW / geom.canvasW;
-	const sy = containerH / geom.canvasH;
-	return {
-		x: geom.compX * sx,
-		y: geom.compY * sy,
-		w: geom.compW * sx,
-		h: geom.compH * sy,
-	};
+	return containerRect([containerW, containerH], metadata, paddingPercent, outputAspect, (g) => ({
+		x: g.compX,
+		y: g.compY,
+		w: g.compW,
+		h: g.compH,
+	}));
 }
 
 /** Convenience: evaluate zoom and project a UV point in one call. */

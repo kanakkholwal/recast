@@ -292,6 +292,23 @@ export interface AudioSettings {
 	normalizeLoudness: boolean;
 }
 
+/** Fills fields older projects lack: per-track gains fall back to master, so their mix stays 100% system and mic. */
+export function migrateAudioSettings(
+	loaded: Pick<AudioSettings, "volume" | "muted" | "fadeIn" | "fadeOut"> & Partial<AudioSettings>,
+): AudioSettings {
+	return {
+		volume: loaded.volume,
+		muted: loaded.muted,
+		systemVolume: loaded.systemVolume ?? loaded.volume,
+		systemMuted: loaded.systemMuted ?? loaded.muted,
+		micVolume: loaded.micVolume ?? loaded.volume,
+		micMuted: loaded.micMuted ?? loaded.muted,
+		fadeIn: loaded.fadeIn,
+		fadeOut: loaded.fadeOut,
+		normalizeLoudness: loaded.normalizeLoudness ?? false,
+	};
+}
+
 /** Convenience: read a track's effective volume (0-1) with mute applied. */
 export function effectiveTrackVolume(settings: AudioSettings, kind: "system" | "mic"): number {
 	const muted = kind === "system" ? settings.systemMuted : settings.micMuted;
@@ -659,22 +676,10 @@ export interface EditorRenderState {
 	cursorClickBounce: number;
 	cursorBounceSpeedMs: number;
 	cursorSway: number;
-	zoomRegions: Array<{
-		/** Stable identity, persisted so sections diff cleanly across saves. */
-		id?: string;
-		start: number;
-		end: number;
-		scale: number;
-		easeIn: Easing;
-		easeOut: Easing;
-		rampIn: number;
-		rampOut: number;
-		centerX: number;
-		centerY: number;
-		motionBlur: number;
-		source?: "manual" | "auto";
-		hidden?: boolean;
-	}>;
+	/** `id` (stable identity so sections diff cleanly across saves) and `source` are optional on the wire. */
+	zoomRegions: Array<
+		Omit<ZoomRegion, "id" | "source"> & Partial<Pick<ZoomRegion, "id" | "source">>
+	>;
 	autoZoomApplied?: boolean;
 	autoZoomEnabled?: boolean;
 	/** Silence / manual cuts removed from the timeline. */
