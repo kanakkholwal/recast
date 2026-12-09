@@ -204,11 +204,6 @@ export function setProfiles(
 	return invoke<ProfilesSnapshot>("set_profiles", { profiles, enabled });
 }
 
-/** Apply a saved profile (by id or name) to the staged capture intent. */
-export function useProfile(id: string): Promise<CaptureIntentState> {
-	return invoke<CaptureIntentState>("use_profile", { id });
-}
-
 /** Current PATH state of the `recast` command line tool. */
 export function cliInstallStatus(): Promise<CliInstallStatus> {
 	return invoke<CliInstallStatus>("cli_install_status");
@@ -395,10 +390,6 @@ export function resumeRecording(): Promise<void> {
 	return invoke<void>("resume_recording");
 }
 
-export function isRecordingPaused(): Promise<boolean> {
-	return invoke<boolean>("is_recording_paused");
-}
-
 export function listRecasts(): Promise<RecordingEntry[]> {
 	return invoke<RecordingEntry[]>("list_recasts");
 }
@@ -531,16 +522,6 @@ export function createExportId(): string {
 	return `export-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function listenToExportState(
-	exportId: string,
-	onState: (event: ExportStateEvent) => void,
-): Promise<() => void> {
-	return listen<ExportStateEvent>(EXPORT_STATE_EVENT, (event) => {
-		if (event.payload.exportId !== exportId) return;
-		onState(event.payload);
-	});
-}
-
 /** Listen to `export-state` for EVERY export (no id filter). The activity store
  *  uses this to drive live progress across the whole queue. */
 export function listenToAllExportState(
@@ -608,15 +589,6 @@ const EXPORT_JOBS_CHANGED_EVENT = "export-jobs-changed";
 /** Fires whenever queue membership or a job's status changes; re-fetch the list. */
 export function listenToExportJobsChanged(onChange: () => void): Promise<() => void> {
 	return listen(EXPORT_JOBS_CHANGED_EVENT, () => onChange());
-}
-
-/**
- * Signal a running export to abort by its session id. Prefer
- * {@link cancelExportJob}, which also drops a still-queued job; this lower-level
- * call only flips the running export's cancel flag. Safe when nothing is running.
- */
-export function cancelExport(exportId: string): Promise<void> {
-	return invoke("cancel_export", { exportId });
 }
 
 // Zoom suggestions (auto-focus)
@@ -918,47 +890,6 @@ export async function launchRecordingPanel(intent?: CaptureIntent) {
 	});
 
 	panelWin.once("tauri://error", (e) => console.error(e));
-}
-
-// MUST be excluded or DXGI Desktop Duplication bakes the bubble into the recording; runs on `tauri://created`, when the HWND exists.
-export async function openCameraPreviewWindow() {
-	const existing = await WebviewWindow.getByLabel("camera-preview");
-	if (existing) {
-		// Re-apply after a crash or stop/restart cycle, which can leave a reused window without the affinity.
-		excludeWindowFromCapture("camera-preview").catch((err) =>
-			console.warn("camera preview exclusion (existing) failed:", err),
-		);
-		await existing.setFocus();
-		return;
-	}
-
-	const previewSize = 320;
-	// Keep in sync with `CONTROL_BAR_HEIGHT` in routes/camera-preview, so the window doesn't visibly resize on mount.
-	const CONTROL_BAR_HEIGHT = 40;
-	const previewWin = new WebviewWindow("camera-preview", {
-		url: "/camera-preview",
-		title: "Camera",
-		width: previewSize,
-		height: previewSize + CONTROL_BAR_HEIGHT,
-		decorations: false,
-		transparent: true,
-		shadow: false,
-		alwaysOnTop: !isLinux(),
-		resizable: true,
-		skipTaskbar: true,
-		x: Math.round(window.screen.availWidth - previewSize - 40),
-		y: Math.round(window.screen.availHeight - previewSize - CONTROL_BAR_HEIGHT - 40),
-	});
-
-	previewWin.once("tauri://error", (e) => console.error(e));
-	previewWin.once("tauri://created", async () => {
-		try {
-			await excludeWindowFromCapture("camera-preview");
-		} catch (err) {
-			// Non-fatal, but the preview's pixels will leak into screen captures.
-			console.warn("Failed to exclude camera-preview from screen capture:", err);
-		}
-	});
 }
 
 // --- System tray, diagnostics and misc: thin wrappers; web-safe callers guard with `isTauriApp()` themselves.

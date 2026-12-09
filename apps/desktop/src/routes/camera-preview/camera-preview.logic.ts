@@ -27,7 +27,7 @@ export const MIN_LOGICAL_SIZE = CONTROL_BAR_MIN_WIDTH;
 
 /** Bottom strip for the control bar, outside the rounded/clipped video bubble.
  *  The aspect lock governs only `windowHeight − CONTROL_BAR_HEIGHT`. Keep in
- *  sync with the strip height in markup and `openCameraPreviewWindow` (ipc.ts). */
+ *  sync with the strip height in markup. */
 export const CONTROL_BAR_HEIGHT = 40;
 
 /**

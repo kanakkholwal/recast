@@ -14,27 +14,35 @@ export function encodeEditorPath(path: string): string {
 }
 
 /**
- * Open the editor for `entry` in a separate webview window, focusing an
- * existing one for the same file instead of spawning a duplicate.
+ * Open `path` in its own editor webview, or focus the one already showing it (the label derives from the path).
+ * Resolves `true` when a new window was created.
  */
-export async function openInNewWindow(entry: RecordingEntry): Promise<void> {
-	const route = `/editor/${encodeEditorPath(entry.path)}`;
-	const label = `editor-${encodeEditorPath(entry.path)
-		.replace(/[^a-zA-Z0-9]/g, "")
-		.slice(0, 48)}`;
+export async function openPathInNewWindow(
+	path: string,
+	fileName: string,
+	{ transparent = false } = {},
+): Promise<boolean> {
+	const encoded = encodeEditorPath(path);
+	const label = `editor-${encoded.replace(/[^a-zA-Z0-9]/g, "").slice(0, 48)}`;
 	const existing = await WebviewWindow.getByLabel(label);
 	if (existing) {
 		await existing.setFocus();
-		return;
+		return false;
 	}
 	new WebviewWindow(label, {
-		url: route,
-		title: `Editor - ${entry.filename}`,
+		url: `/editor/${encoded}`,
+		title: `Editor - ${fileName}`,
 		width: 1440,
 		height: 960,
 		center: true,
 		decorations: false,
+		transparent,
 	});
+	return true;
+}
+
+export async function openInNewWindow(entry: RecordingEntry): Promise<void> {
+	await openPathInNewWindow(entry.path, entry.filename);
 }
 
 /**

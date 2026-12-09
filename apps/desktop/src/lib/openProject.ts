@@ -7,9 +7,9 @@
  */
 
 import { toast } from "@recast/ui/sonner";
-import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { analytics } from "$lib/analytics/client";
 import { isRecordingActive, peekRecastProject } from "$lib/ipc";
+import { openPathInNewWindow } from "$lib/library/editor-window";
 
 function basename(path: string): string {
 	return path.split(/[\\/]/).pop() ?? path;
@@ -19,42 +19,6 @@ function describeError(e: unknown): string {
 	if (e instanceof Error) return e.message;
 	if (typeof e === "string") return e;
 	return String(e);
-}
-
-/**
- * Match the encoding used by the recasts list so a path that resolves to
- * the same on-disk file produces the same editor route and window label
- * (label-based dedupe in `openProjectInNewWindow` relies on this).
- */
-export function encodeEditorPath(path: string): string {
-	return encodeURIComponent(btoa(encodeURIComponent(path)));
-}
-
-/**
- * Open a path in a new editor webview, or focus the existing one if a
- * window for this path is already up. The label is derived from the
- * encoded path, so re-opening the same file is idempotent.
- */
-export async function openProjectInNewWindow(path: string): Promise<void> {
-	const encoded = encodeEditorPath(path);
-	const route = `/editor/${encoded}`;
-	const label = `editor-${encoded.replace(/[^a-zA-Z0-9]/g, "").slice(0, 48)}`;
-	const existing = await WebviewWindow.getByLabel(label);
-	if (existing) {
-		await existing.setFocus();
-		return;
-	}
-	new WebviewWindow(label, {
-		url: route,
-		title: `Editor - ${basename(path)}`,
-		width: 1440,
-		height: 960,
-		center: true,
-		decorations: false,
-		transparent: true,
-	});
-	// No PII: the path never leaves.
-	analytics.capture("editor_opened");
 }
 
 /**
@@ -85,5 +49,8 @@ export async function openProjectFromExternalPath(path: string): Promise<void> {
 		return;
 	}
 
-	await openProjectInNewWindow(path);
+	// No PII: the path never leaves.
+	if (await openPathInNewWindow(path, basename(path), { transparent: true })) {
+		analytics.capture("editor_opened");
+	}
 }

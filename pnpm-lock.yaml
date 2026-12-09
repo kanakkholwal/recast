@@ -42,9 +42,6 @@ importers:
       '@fontsource-variable/jetbrains-mono':
         specifier: ^5.3.0
         version: 5.3.0
-      '@phosphor-icons/core':
-        specifier: 2.1.1
-        version: 2.1.1
       '@recast/icons':
         specifier: workspace:*
         version: link:../../packages/icons
@@ -78,9 +75,6 @@ importers:
       '@tauri-apps/plugin-updater':
         specifier: ~2.10.1
         version: 2.10.1
-      '@tauri-controls-v2/svelte':
-        specifier: ^0.4.4
-        version: 0.4.4(clsx@2.1.1)(svelte@5.57.0)(tailwind-merge@3.6.0)
       '@unpic/svelte':
         specifier: ^1.0.1
         version: 1.0.1(svelte@5.57.0)
@@ -1067,6 +1061,7 @@ packages:
   '@docvia/plugin-vite@1.0.0':
     resolution: {integrity: sha512-gOOosdYSHmcVsXdlipH/hlyEmmrQbL1J6cWpFnfzlpJ19fWLeYfu+7SbyoXpjQv/iebEs0OUz3GGQa4OMBCmrg==}
     engines: {node: '>=20.0.0'}
+    deprecated: Merged into @docvia/build
     peerDependencies:
       '@docvia/source': 0.4.0
 
@@ -1081,6 +1076,7 @@ packages:
   '@docvia/renderer-svelte@0.2.4':
     resolution: {integrity: sha512-Isowh1/uJTkUi3vqtneExHZyAfvkwaGUetjeYl8IKi5G+NldMItoJ4dM6VeModP/sTk31gAiLSxw/w5MaWuKRg==}
     engines: {node: '>=20.0.0'}
+    deprecated: Merged into @docvia/core
 
   '@docvia/runtime@0.5.0':
     resolution: {integrity: sha512-XG5FaVqQl7G4/L5oVmR2/tI9rwBXiVUHGsu9Pi5/pG7Wg+WtpRioW2edMV9Na+jMblmELBmApsPGFCmi5eIPVg==}
@@ -1093,6 +1089,7 @@ packages:
   '@docvia/source@0.4.0':
     resolution: {integrity: sha512-CW/zwjvS5PgP7x7Fp/pNJO5HM4sEd1YxGCsfFqklSDIbLw9JefMYXBb1mg59bJplkXYFO8BODOy1ZWLPadykww==}
     engines: {node: '>=20.0.0'}
+    deprecated: Merged into @docvia/core
 
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
@@ -3091,13 +3088,6 @@ packages:
 
   '@tauri-apps/plugin-updater@2.10.1':
     resolution: {integrity: sha512-NFYMg+tWOZPJdzE/PpFj2qfqwAWwNS3kXrb1tm1gnBJ9mYzZ4WDRrwy8udzWoAnfGCHLuePNLY1WVCNHnh3eRA==}
-
-  '@tauri-controls-v2/svelte@0.4.4':
-    resolution: {integrity: sha512-ggDIzqWyTWHl3oHAGRk2bgmIS8XDlrwe2kxRnMno5ZdcKwo+6T8Hb0zsu2oVngnI/m9HlzFWFLqssbNSVUEKJA==}
-    peerDependencies:
-      clsx: ^2.1.1
-      svelte: 5.57.0
-      tailwind-merge: ^3.0.1
 
   '@tootallnate/once@2.0.1':
     resolution: {integrity: sha512-HqmEUIGRJ5fSXchkVgR5F7qn48bDBzv0kWj/Kfu5e6uci4UlEeng4331LnBkWffb++Ei3FOVLxo8JJWMFBDMeQ==}
@@ -8573,12 +8563,6 @@ snapshots:
     dependencies:
       '@tauri-apps/api': 2.11.1
 
-  '@tauri-controls-v2/svelte@0.4.4(clsx@2.1.1)(svelte@5.57.0)(tailwind-merge@3.6.0)':
-    dependencies:
-      clsx: 2.1.1
-      svelte: 5.57.0
-      tailwind-merge: 3.6.0
-
   '@tootallnate/once@2.0.1': {}
 
   '@turbo/darwin-64@2.10.12':
@@ -8769,7 +8753,7 @@ snapshots:
 
   '@types/pg@8.23.1':
     dependencies:
-      '@types/node': 22.20.2
+      '@types/node': 25.9.5
       pg-protocol: 1.16.0
       pg-types: 2.2.0
     optional: true
