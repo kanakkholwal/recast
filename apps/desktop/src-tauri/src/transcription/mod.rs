@@ -25,6 +25,7 @@ use capabilities::DeviceCapabilities;
 use models::{CaptionModel, Engine as ModelEngine, ModelSource, Runtime};
 
 use crate::commands::error::{AppError, AppResult};
+use crate::commands::run_blocking;
 
 // Reused by silence detection to fetch the Silero VAD model; the download and verify path lives in `models`.
 pub(crate) use models::{download_file, models_dir};
@@ -371,10 +372,10 @@ pub async fn transcribe_project(
         }
         // Decode to 16 kHz mono f32 off the UI thread (CPU plus ffmpeg).
         let src = source.clone();
-        let samples: Vec<f32> =
-            tokio::task::spawn_blocking(move || audio::extract_pcm_f32(&[src.as_str()]))
-                .await
-                .map_err(|e| AppError::msg(format!("audio extract task panicked: {e}")))??;
+        let samples: Vec<f32> = run_blocking("audio extract", move || {
+            audio::extract_pcm_f32(&[src.as_str()])
+        })
+        .await?;
         // A silent or unreadable source contributes nothing rather than failing the run.
         if samples.is_empty() {
             continue;
@@ -394,11 +395,10 @@ pub async fn transcribe_project(
                 let model = model.clone();
                 let dir = model_dir.clone().expect("local path resolved a model dir");
                 let lang = language.clone();
-                tokio::task::spawn_blocking(move || {
+                run_blocking("transcription", move || {
                     engine::transcribe(&model, &dir, &samples, lang.as_deref())
                 })
-                .await
-                .map_err(|e| AppError::msg(format!("transcription task panicked: {e}")))??
+                .await?
             }
         };
         parts.push(part);

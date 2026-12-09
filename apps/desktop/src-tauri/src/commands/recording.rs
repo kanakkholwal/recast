@@ -6,6 +6,7 @@ use chrono::{Local, TimeZone};
 use tauri::{Emitter, State};
 
 use super::error::{AppError, AppResult};
+use super::run_blocking;
 use super::system::get_active_output_dir;
 use super::types::{AppState, RecordingEntry, RecordingStartResult};
 use crate::capture::{CaptureTarget, RegionRect};
@@ -235,7 +236,7 @@ pub async fn start_camera_preview(
     device: String,
     on_frame: Channel<tauri::ipc::InvokeResponseBody>,
 ) -> AppResult<crate::camera::session::CameraGeometry> {
-    tauri::async_runtime::spawn_blocking(move || {
+    run_blocking("start_camera_preview", move || {
         crate::camera::session::start(
             &device,
             Box::new(move |frame| {
@@ -244,18 +245,17 @@ pub async fn start_camera_preview(
         )
     })
     .await
-    .map_err(|e| AppError::msg(format!("start_camera_preview join error: {e}")))?
-    // `{:#}` for the whole chain: the outer message hides why the open failed.
-    .map_err(|e| AppError::msg(format!("{e:#}")))
 }
 
 /// Release the camera held by `session`. Ignores a stale token, so the preview
 /// window being replaced cannot close the camera its replacement just opened.
 #[tauri::command]
 pub async fn stop_camera_preview(session: u64) -> AppResult<()> {
-    tauri::async_runtime::spawn_blocking(move || crate::camera::session::stop(session))
-        .await
-        .map_err(|e| AppError::msg(format!("stop_camera_preview join error: {e}")))
+    run_blocking("stop_camera_preview", move || {
+        crate::camera::session::stop(session);
+        Ok::<_, AppError>(())
+    })
+    .await
 }
 
 /// Copies a `.recast` archive into the recordings folder and converts it to a project directory there.
@@ -266,7 +266,7 @@ pub async fn import_project_archive(
     archive_path: String,
 ) -> AppResult<String> {
     let dir = recasts_dir(&state);
-    tauri::async_runtime::spawn_blocking(move || {
+    run_blocking("import", move || {
         let source = PathBuf::from(&archive_path);
         let stem = source
             .file_stem()
@@ -281,10 +281,9 @@ pub async fn import_project_archive(
         }
         // The conversion keeps the copy as `.bak`; the user still has the original they picked.
         let _ = fs::remove_file(dest.with_extension("recast.bak"));
-        Ok(dest.to_string_lossy().to_string())
+        Ok(dest.to_string_lossy().into_owned())
     })
     .await
-    .map_err(|e| AppError::msg(format!("import task panicked: {e}")))?
 }
 
 /// `Name.recast`, or `Name (2).recast` and up, so an import never lands on a project already there.
@@ -303,17 +302,16 @@ fn free_path(dir: &Path, stem: &str) -> PathBuf {
 #[tauri::command]
 pub async fn list_recasts(state: State<'_, AppState>) -> AppResult<Vec<RecordingEntry>> {
     let dir = recasts_dir(&state);
-    tauri::async_runtime::spawn_blocking(move || list_files_by_ext(&dir, &["recast"]))
-        .await
-        .map_err(|e| AppError::msg(format!("list_recasts join error: {e}")))?
+    run_blocking("list_recasts", move || list_files_by_ext(&dir, &["recast"])).await
 }
 
 #[tauri::command]
 pub async fn list_exports(state: State<'_, AppState>) -> AppResult<Vec<RecordingEntry>> {
     let dir = exports_dir(&state);
-    tauri::async_runtime::spawn_blocking(move || list_files_by_ext(&dir, &["mp4", "webm", "gif"]))
-        .await
-        .map_err(|e| AppError::msg(format!("list_exports join error: {e}")))?
+    run_blocking("list_exports", move || {
+        list_files_by_ext(&dir, &["mp4", "webm", "gif"])
+    })
+    .await
 }
 
 /// WebVTT for the caption sidecar next to `media_path` (e.g. `foo.mp4` →
@@ -322,11 +320,12 @@ pub async fn list_exports(state: State<'_, AppState>) -> AppResult<Vec<Recording
 /// would freeze the macOS WebView).
 #[tauri::command]
 pub async fn caption_sidecar_vtt(media_path: String) -> AppResult<Option<String>> {
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::transcription::subtitles::read_caption_sidecar(std::path::Path::new(&media_path))
+    run_blocking("caption_sidecar_vtt", move || {
+        Ok::<_, AppError>(crate::transcription::subtitles::read_caption_sidecar(
+            Path::new(&media_path),
+        ))
     })
     .await
-    .map_err(|e| AppError::msg(format!("caption_sidecar_vtt join error: {e}")))
 }
 
 /// One pass over `dir`, collecting any file whose extension is in `exts`, newest-first by mtime.

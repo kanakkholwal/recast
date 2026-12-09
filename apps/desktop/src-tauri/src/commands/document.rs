@@ -3,15 +3,13 @@
 use recast_project::Op;
 use serde_json::Value;
 
-use super::error::{AppError, AppResult};
+use super::error::AppResult;
+use super::run_blocking;
 use crate::control::doc;
 
 #[tauri::command]
 pub async fn doc_show(path: String) -> AppResult<Value> {
-    tauri::async_runtime::spawn_blocking(move || doc::show(&path))
-        .await
-        .map_err(|e| AppError::msg(format!("doc_show join error: {e}")))?
-        .map_err(AppError::msg)
+    run_blocking("doc_show", move || doc::show(&path)).await
 }
 
 #[tauri::command]
@@ -21,7 +19,7 @@ pub async fn doc_apply(
     expect_seq: Option<u64>,
     expect_hash: Option<String>,
 ) -> AppResult<Value> {
-    tauri::async_runtime::spawn_blocking(move || {
+    run_blocking("doc_apply", move || {
         let expect = doc::expect_of(&serde_json::json!({
             "expectSeq": expect_seq,
             "expectHash": expect_hash,
@@ -29,23 +27,15 @@ pub async fn doc_apply(
         doc::apply(&path, &ops, expect)
     })
     .await
-    .map_err(|e| AppError::msg(format!("doc_apply join error: {e}")))?
-    .map_err(AppError::msg)
 }
 
 #[tauri::command]
 pub async fn doc_since(path: String, seq: u64) -> AppResult<Value> {
-    tauri::async_runtime::spawn_blocking(move || doc::since(&path, seq))
-        .await
-        .map_err(|e| AppError::msg(format!("doc_since join error: {e}")))?
-        .map_err(AppError::msg)
+    run_blocking("doc_since", move || doc::since(&path, seq)).await
 }
 
 /// The blur and idle hook: the file is exactly current the moment editing stops.
 #[tauri::command]
 pub async fn doc_flush(path: String) -> AppResult<Value> {
-    tauri::async_runtime::spawn_blocking(move || doc::flush(&path))
-        .await
-        .map_err(|e| AppError::msg(format!("doc_flush join error: {e}")))?
-        .map_err(AppError::msg)
+    run_blocking("doc_flush", move || doc::flush(&path)).await
 }

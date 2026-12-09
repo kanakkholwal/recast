@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
 use crate::commands::error::{AppError, AppResult};
+use crate::commands::run_blocking;
 
 /// Ensure the woff2 for `family` at `weight` is cached under `app_data/fonts/`, downloading it from Google Fonts on first use. Returns the local file path.
 #[tauri::command]
@@ -134,11 +135,13 @@ pub async fn caption_font_file(app: AppHandle, family: String, weight: u32) -> A
 /// `None` when nothing matches, which the caller answers by drawing it itself.
 #[tauri::command]
 pub async fn system_font_bytes(family: String, weight: u32) -> AppResult<Option<Vec<u8>>> {
-    tauri::async_runtime::spawn_blocking(move || {
-        recast_compositor::faces::installed_font_bytes(&family, weight as u16)
+    run_blocking("system_font_bytes", move || {
+        Ok::<_, AppError>(recast_compositor::faces::installed_font_bytes(
+            &family,
+            weight as u16,
+        ))
     })
     .await
-    .map_err(|e| AppError::msg(format!("system_font_bytes join error: {e}")))
 }
 
 /// The TTF the engine shapes `stack` at `weight` with: an installed face first, else

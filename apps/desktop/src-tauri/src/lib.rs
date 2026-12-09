@@ -27,6 +27,7 @@ mod mcp;
 mod ocr;
 mod path_install;
 mod permissions;
+mod platform;
 mod power;
 mod project;
 mod recording;

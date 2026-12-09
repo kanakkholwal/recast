@@ -423,10 +423,8 @@ fn writer_for(
 fn native_encoding_choice(target: &CaptureTarget, setting: bool) -> NativeChoice {
     let env = std::env::var(NATIVE_ENCODER_ENV).ok();
     let opted_in = native_opt_in(setting, env.as_deref());
-    #[cfg(windows)]
-    let (platform_supported, encoder_available) = (true, crate::encoder::native::available());
-    #[cfg(not(windows))]
-    let (platform_supported, encoder_available) = (false, false);
+    let (platform_supported, encoder_available) =
+        (cfg!(windows), crate::platform::native_encoder_available());
     let refused = native_refusal(
         opted_in,
         platform_supported,

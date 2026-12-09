@@ -441,12 +441,10 @@ pub async fn extract_waveform(
     buckets: Option<usize>,
 ) -> AppResult<Vec<f32>> {
     let buckets = buckets.unwrap_or(2000).clamp(64, 8000);
-    tokio::task::spawn_blocking(move || {
+    crate::commands::run_blocking("waveform", move || {
         waveform_blocking(audio_path.as_deref(), microphone_path.as_deref(), buckets)
     })
     .await
-    .map_err(|e| AppError::msg(format!("waveform task panicked: {e}")))?
-    .map_err(Into::into)
 }
 
 fn waveform_blocking(

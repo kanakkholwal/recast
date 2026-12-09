@@ -39,6 +39,24 @@ pub use system::*;
 
 use std::path::{Path, PathBuf};
 
+use error::{AppError, AppResult};
+
+/// Runs `job` on the blocking pool so a heavy command never runs on the main thread (freezes macOS WKWebView).
+/// A panic in `job` surfaces as `"<label> task panicked: …"`.
+pub(crate) async fn run_blocking<T, E>(
+    label: &'static str,
+    job: impl FnOnce() -> Result<T, E> + Send + 'static,
+) -> AppResult<T>
+where
+    T: Send + 'static,
+    E: Into<AppError> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(job)
+        .await
+        .map_err(|e| AppError::msg(format!("{label} task panicked: {e}")))?
+        .map_err(Into::into)
+}
+
 /// Build a collision-free path inside `dir` for `<stem>.<ext>`.
 /// If the plain name is free it's used as-is; otherwise a counter is appended the way Explorer/Finder disambiguate duplicates — `<stem> (1).<ext>`, `<stem> (2).<ext>`, and so on.
 pub(crate) fn unique_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {

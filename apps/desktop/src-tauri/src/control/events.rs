@@ -1,8 +1,8 @@
 //! Sequenced event log fed by one set of listeners for the life of the process, so a reconnecting watcher replays instead of re-snapshotting.
 //! Without it a `watch` client could not tell "nothing happened" from "I missed it".
 
+use parking_lot::{Condvar, Mutex};
 use std::collections::VecDeque;
-use std::sync::{Condvar, Mutex};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -67,7 +67,7 @@ impl EventLog {
 
     /// Record one event and wake every waiting watcher.
     pub fn push(&self, event: impl Into<String>, data: Value) -> u64 {
-        let mut ring = self.lock();
+        let mut ring = self.ring.lock();
         ring.next_seq += 1;
         let seq = ring.next_seq;
         ring.entries.push_back(LoggedEvent {
@@ -85,13 +85,13 @@ impl EventLog {
 
     /// Sequence number of the newest event; `0` before anything is logged.
     pub fn head(&self) -> u64 {
-        self.lock().next_seq
+        self.ring.lock().next_seq
     }
 
     /// Everything after `cursor` whose name is in `names`; `missed` counts events evicted first, so a slow client learns its stream has a hole instead of assuming continuity.
     /// The returned cursor advances past filtered-out events too, so a watcher on one group is not dragged back by traffic on another.
     pub fn since(&self, cursor: u64, names: &[String]) -> Replay {
-        let ring = self.lock();
+        let ring = self.ring.lock();
         let missed = match ring.oldest_seq() {
             Some(oldest) if cursor + 1 < oldest => oldest - cursor - 1,
             _ => 0,
@@ -112,21 +112,11 @@ impl EventLog {
     /// Block until an event newer than `cursor` is logged, or `timeout` passes.
     /// Returns `false` on timeout, which the caller turns into a keepalive.
     pub fn wait_past(&self, cursor: u64, timeout: Duration) -> bool {
-        let ring = self.lock();
-        let (guard, outcome) = self
+        let mut ring = self.ring.lock();
+        !self
             .arrival
-            .wait_timeout_while(ring, timeout, |ring| ring.next_seq <= cursor)
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        drop(guard);
-        !outcome.timed_out()
-    }
-
-    /// A poisoned log is not worth crashing the app over: the worst case is a
-    /// watcher seeing one duplicated or missing frame.
-    fn lock(&self) -> std::sync::MutexGuard<'_, Ring> {
-        self.ring
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .wait_while_for(&mut ring, |ring| ring.next_seq <= cursor, timeout)
+            .timed_out()
     }
 }
 

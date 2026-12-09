@@ -8,6 +8,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use super::editor::ValidationIssue;
 use super::editor_session::now_ms;
 use super::error::{AppError, AppResult};
+use super::run_blocking;
 use super::types::AppState;
 use crate::agent::check::ProjectFacts;
 use crate::agent::guard;
@@ -460,12 +461,11 @@ where
     T: Send + 'static,
     F: FnOnce(&BranchService<'_>) -> AppResult<T> + Send + 'static,
 {
-    tauri::async_runtime::spawn_blocking(move || {
+    run_blocking("branch", move || {
         let state = app.state::<AppState>();
         job(&BranchService::new(&app, &state))
     })
     .await
-    .map_err(|e| AppError::msg(format!("branch task panicked: {e}")))?
 }
 
 fn parse_id(branch: String) -> AppResult<BranchId> {

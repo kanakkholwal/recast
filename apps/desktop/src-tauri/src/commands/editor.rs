@@ -29,6 +29,7 @@ use super::ffmpeg::{
     probe_video_metadata, resolve_export_profile, CameraOverlayAnim, CameraOverlayParams,
     CameraShadowOverlay, ExportSpeed, GifFilterOptions,
 };
+use super::run_blocking;
 use super::system::get_active_output_dir;
 use super::types::{
     AppState, CameraCapture, EditorDocument, ExportRequest, GifSettings, VideoMetadata,
@@ -310,10 +311,10 @@ fn build_music_stage(
 #[tauri::command]
 pub async fn get_video_metadata(path: String) -> AppResult<VideoMetadata> {
     // ffprobe spawn off the main thread — see generate_thumbnails for context.
-    tauri::async_runtime::spawn_blocking(move || project_or_media_metadata(Path::new(&path)))
-        .await
-        .map_err(|e| AppError::msg(format!("get_video_metadata join error: {e}")))?
-        .map_err(Into::into)
+    run_blocking("get_video_metadata", move || {
+        project_or_media_metadata(Path::new(&path))
+    })
+    .await
 }
 
 /// The editor's entry point: a `.recast` archive reports `needs_migration` so the dialog converts it into a project directory.
@@ -328,10 +329,10 @@ pub async fn load_document(path: String) -> AppResult<EditorDocument> {
 }
 
 async fn load_document_as(path: String, offer_upgrade: bool) -> AppResult<EditorDocument> {
-    tauri::async_runtime::spawn_blocking(move || load_editor_document_blocking(path, offer_upgrade))
-        .await
-        .map_err(|e| AppError::msg(format!("load_editor_document join error: {e}")))?
-        .map_err(Into::into)
+    run_blocking("load_editor_document", move || {
+        load_editor_document_blocking(path, offer_upgrade)
+    })
+    .await
 }
 
 fn load_editor_document_blocking(
@@ -2271,10 +2272,10 @@ mod validate_tests {
 #[tauri::command]
 pub async fn generate_thumbnails(path: String, count: u32) -> AppResult<Vec<String>> {
     // Sync ffmpeg on Tauri's main thread froze the UI, and /recasts fires this once per recording in parallel.
-    tauri::async_runtime::spawn_blocking(move || generate_thumbnails_blocking(path, count))
-        .await
-        .map_err(|e| AppError::msg(format!("generate_thumbnails join error: {e}")))?
-        .map_err(Into::into)
+    run_blocking("generate_thumbnails", move || {
+        generate_thumbnails_blocking(path, count)
+    })
+    .await
 }
 
 fn generate_thumbnails_blocking(path: String, count: u32) -> Result<Vec<String>, String> {
@@ -4069,25 +4070,21 @@ pub fn cancel_export(export_id: String, state: State<'_, AppState>) -> AppResult
 /// Packs a project directory into a single `.recast` archive for sharing. The project stays a directory.
 #[tauri::command]
 pub async fn export_project_archive(project_path: String, dest_path: String) -> AppResult<String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    run_blocking("export", move || {
         crate::project::v3::export_archive(Path::new(&project_path), Path::new(&dest_path))
             .map(|()| dest_path)
-            .map_err(|e| AppError::msg(format!("{e:#}")))
     })
     .await
-    .map_err(|e| AppError::msg(format!("export task panicked: {e}")))?
 }
 
 /// Converts a `.recast` archive into a project directory at the same path, keeping the archive as `.bak`.
 /// Heavy zip I/O, so it runs off the main thread.
 #[tauri::command]
 pub async fn migrate_project(project_path: String) -> AppResult<()> {
-    tauri::async_runtime::spawn_blocking(move || {
+    run_blocking("migrate", move || {
         crate::project::v3::import_archive(Path::new(&project_path))
-            .map_err(|e| AppError::msg(format!("{e:#}")))
     })
     .await
-    .map_err(|e| AppError::msg(format!("migrate task panicked: {e}")))?
 }
 
 /// A whole state, saved as one sequenced batch on the document owner. The editor
@@ -4095,12 +4092,10 @@ pub async fn migrate_project(project_path: String) -> AppResult<()> {
 /// not open, and the one headless writers use.
 #[tauri::command]
 pub async fn save_project_edits(project_path: String, edits_json: String) -> AppResult<u64> {
-    tokio::task::spawn_blocking(move || {
+    run_blocking("save", move || {
         crate::project::v3::save_edits(Path::new(&project_path), &edits_json)
     })
-    .await
-    .map_err(|e| AppError::msg(format!("save task panicked: {e}")))?
-    .map_err(|e| AppError::msg(format!("{e:#}")))?;
+    .await?;
 
     let saved_at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -4116,7 +4111,7 @@ pub async fn suggest_zoom_regions(
     cursor_path: String,
 ) -> AppResult<Vec<crate::cursor::smoothing::ZoomTrigger>> {
     // The cursor track is multi-MB on long recordings; read + parse off-thread.
-    tauri::async_runtime::spawn_blocking(move || {
+    run_blocking("suggest", move || {
         let bytes =
             fs::read(Path::new(&cursor_path)).map_err(|e| format!("read cursor track: {e}"))?;
         let track = crate::cursor::CursorTrack::from_json(&bytes)
@@ -4127,6 +4122,4 @@ pub async fn suggest_zoom_regions(
         ))
     })
     .await
-    .map_err(|e| AppError::msg(format!("suggest task panicked: {e}")))?
-    .map_err(Into::into)
 }
