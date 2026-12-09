@@ -18,7 +18,7 @@ import type { EditorStore } from "../../stores/editor-store.svelte";
 import { anchorMatches, fmtSpeed } from "./clip-panel.logic";
 import PanelSection from "./PanelSection.svelte";
 import PropRow from "./PropRow.svelte";
-import PropSelect from "./PropSelect.svelte";
+import { PropSelect } from "@recast/ui/prop-select";
 import SceneAnimControls from "./SceneAnimControls.svelte";
 import SliderRow from "./SliderRow.svelte";
 

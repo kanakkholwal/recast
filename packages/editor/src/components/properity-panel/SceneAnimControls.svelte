@@ -14,7 +14,7 @@ import {
 } from "../../lib/scenes/segment-anim";
 import type { EditorStore } from "../../stores/editor-store.svelte";
 import PropRow from "./PropRow.svelte";
-import PropSelect from "./PropSelect.svelte";
+import { PropSelect } from "@recast/ui/prop-select";
 import SliderRow from "./SliderRow.svelte";
 
 // One side of a segment's scene animation, kept dumb: all state is the store's and this only maps controls onto the spec.
