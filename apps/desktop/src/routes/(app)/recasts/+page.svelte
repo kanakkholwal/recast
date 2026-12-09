@@ -3,13 +3,12 @@ import { formatSize } from "@recast/editor/lib/format/files";
 import { motionDuration } from "@recast/editor/lib/motion.svelte";
 import {
 	CopyIcon,
+	Download,
 	ExternalLink,
 	Film,
 	FolderOpen,
 	History,
-	Download,
 	ListChecks,
-	MoreHorizontal,
 	Package,
 	Pencil,
 	RefreshCw,
@@ -20,22 +19,24 @@ import { Button } from "@recast/ui/button";
 import * as DropdownMenu from "@recast/ui/dropdown-menu";
 import { safeStorage } from "@recast/ui/persisted-state";
 import { toast } from "@recast/ui/sonner";
-import { cn } from "@recast/ui/utils";
 import { listen } from "@tauri-apps/api/event";
 import { platform } from "@tauri-apps/plugin-os";
 import { onMount } from "svelte";
 import StudioPage from "$components/layout/StudioPage.svelte";
 import {
 	AssetCard,
+	LibraryCardMenu,
 	LibraryEmpty,
+	LibraryEntryDialogs,
 	LibraryError,
+	LibraryRefreshButton,
 	LibrarySearch,
 	LibrarySkeletonGrid,
 	LibrarySortSelect,
 	LibraryViewToggle,
 	SelectionBar,
 } from "$components/library";
-import { ConfirmDialog, RenameDialog } from "$components/recast";
+import { ConfirmDialog } from "$components/recast";
 import {
 	exportProjectArchive,
 	importProjectArchive,
@@ -243,21 +244,7 @@ async function importArchive() {
     </Button>
     <LibrarySortSelect bind:value={lib.sort} noun="recordings" />
     <LibraryViewToggle bind:value={lib.view} />
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      onclick={lib.refresh}
-      disabled={lib.isLoading}
-      aria-label="Refresh recordings"
-      title="Refresh"
-    >
-      <RefreshCw
-        size={12}
-        class={lib.isLoading
-          ? "motion-safe:animate-spin"
-          : "group-active/button:rotate-90 duration-500"}
-      />
-    </Button>
+    <LibraryRefreshButton loading={lib.isLoading} onRefresh={lib.refresh} noun="recordings" />
   {/snippet}
 
   {#if lib.status === "loading"}
@@ -318,25 +305,7 @@ async function importArchive() {
               {/if}
             {/snippet}
             {#snippet actions()}
-              <DropdownMenu.Root>
-                <DropdownMenu.Trigger>
-                  {#snippet child({ props })}
-                    <Button
-                      {...props as Record<string, unknown>}
-                      variant="ghost"
-                      size="icon-sm"
-                      class={cn(
-                        "size-7 opacity-0 transition-opacity duration-200 group-hover/card:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100",
-                        lib.view === "grid" &&
-                          "border border-border/60 bg-background/80 text-foreground/70 backdrop-blur-md hover:bg-background hover:text-foreground",
-                      )}
-                      title="More actions"
-                    >
-                      <MoreHorizontal size={14} />
-                    </Button>
-                  {/snippet}
-                </DropdownMenu.Trigger>
-                <DropdownMenu.Content align="end" size="sm" class="w-44">
+              <LibraryCardMenu view={lib.view}>
                   {#if entry.needsMigration}
                     <DropdownMenu.Item onSelect={() => handleMigrateOne(entry)}>
                       <History class="size-3" /> Convert to a folder
@@ -378,8 +347,7 @@ async function importArchive() {
                   >
                     <Trash2 class="size-3" /> Move to trash
                   </DropdownMenu.Item>
-                </DropdownMenu.Content>
-              </DropdownMenu.Root>
+              </LibraryCardMenu>
             {/snippet}
           </AssetCard>
         </div>
@@ -412,47 +380,10 @@ async function importArchive() {
   />
 {/if}
 
-{#if bulkDeleteOpen}
-  <ConfirmDialog
-    open={true}
-    title={`Move ${lib.selectedCount} recording${lib.selectedCount === 1 ? "" : "s"} to trash?`}
-    description="The selected recordings will be sent to the recycle bin. You can restore them from there if needed."
-    confirmLabel="Move to trash"
-    variant="destructive"
-    onConfirm={lib.selection.bulkDelete}
-    onOpenChange={(v) => {
-      if (!v) bulkDeleteOpen = false;
-    }}
-  />
-{/if}
-
-{#if renameTarget}
-  <RenameDialog
-    open={true}
-    title="Rename recording"
-    label="New filename"
-    initialValue={renameTarget.filename}
-    onSave={async (next) => {
-      await lib.handleRename(renameTarget!, next);
-    }}
-    onOpenChange={(v) => {
-      if (!v) renameTarget = null;
-    }}
-  />
-{/if}
-
-{#if deleteTarget}
-  <ConfirmDialog
-    open={true}
-    title="Move recording to trash?"
-    description={`“${deleteTarget.filename}” will be sent to the recycle bin. You can restore it from there if needed.`}
-    confirmLabel="Move to trash"
-    variant="destructive"
-    onConfirm={async () => {
-      await lib.handleDelete(deleteTarget!);
-    }}
-    onOpenChange={(v) => {
-      if (!v) deleteTarget = null;
-    }}
-  />
-{/if}
+<LibraryEntryDialogs
+  {lib}
+  noun="recording"
+  bind:bulkDeleteOpen
+  bind:renameTarget
+  bind:deleteTarget
+/>

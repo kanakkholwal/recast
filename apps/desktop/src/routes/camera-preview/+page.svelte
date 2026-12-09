@@ -11,10 +11,11 @@ import {
 	X,
 } from "@recast/icons";
 import { Button } from "@recast/ui/button";
+import { Channel } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import { onMount } from "svelte";
-import { Channel } from "@tauri-apps/api/core";
+import TransparentWindowStyle from "$components/layout/TransparentWindowStyle.svelte";
 import {
 	setWindowAspectRatio,
 	startCameraPreview,
@@ -94,17 +95,6 @@ function paint(message: ArrayBuffer) {
 }
 
 onMount(() => {
-	// Make the WebView see-through so only the inner rounded container paints and the corners show the desktop.
-	const html = document.documentElement;
-	const body = document.body;
-	html.style.background = "transparent";
-	html.style.overflow = "hidden";
-	html.style.scrollbarGutter = "auto";
-	(html.style as CSSStyleDeclaration & { scrollbarWidth?: string }).scrollbarWidth = "none";
-	body.style.background = "transparent";
-	body.style.overflow = "hidden";
-	body.style.margin = "0";
-
 	void applySizeConstraints();
 	void startCamera();
 	void applyAspect(aspect, { snap: true });
@@ -501,23 +491,4 @@ function handleKeydown(e: KeyboardEvent) {
   </div>
 </div>
 
-<style>
-  /* Page-local scrollbar hide so the rounded corners read through to the desktop. */
-  :global(html) {
-    background: transparent !important;
-    scrollbar-width: none;
-    scrollbar-gutter: auto !important;
-    overflow: hidden;
-  }
-  :global(body) {
-    background: transparent !important;
-    overflow: hidden;
-    margin: 0;
-  }
-  :global(html::-webkit-scrollbar),
-  :global(body::-webkit-scrollbar) {
-    width: 0;
-    height: 0;
-    display: none;
-  }
-</style>
+<TransparentWindowStyle />

@@ -8,8 +8,6 @@
  */
 
 import DialogShell from "@recast/editor/components/dialog/DialogShell.svelte";
-import { formatSize } from "@recast/editor/lib/format/files";
-import { etaLabel } from "@recast/editor/lib/format/time";
 import {
 	AlertTriangle,
 	Ban,
@@ -23,6 +21,7 @@ import { Button } from "@recast/ui/button";
 import { Input } from "@recast/ui/input";
 import { toast } from "@recast/ui/sonner";
 import UploadProgress from "$components/recast/UploadProgress.svelte";
+import { uploadPercent, uploadTransferLabel } from "$lib/cloud/upload-progress";
 import { gdrive } from "$lib/stores/gdrive.svelte";
 
 let { uploadId }: { uploadId: string } = $props();
@@ -31,21 +30,8 @@ const upload = $derived(gdrive.uploads[uploadId]);
 const fileName = $derived(upload?.fileName ?? "");
 const status = $derived(upload?.status ?? "uploading");
 const link = $derived(upload?.webViewLink ?? "");
-const pct = $derived(
-	upload && upload.totalBytes > 0
-		? Math.min(100, Math.round((upload.bytesSent / upload.totalBytes) * 100))
-		: null,
-);
-// Byte and ETA readout, so a multi-minute upload feels in-control rather than stalled.
-const transferLabel = $derived.by(() => {
-	if (!upload || upload.totalBytes <= 0) return null;
-	const size = `${formatSize(upload.bytesSent)} of ${formatSize(upload.totalBytes)}`;
-	const eta =
-		upload.bytesPerSec && upload.bytesPerSec > 0
-			? etaLabel((upload.totalBytes - upload.bytesSent) / upload.bytesPerSec)
-			: null;
-	return eta ? `${size} · ${eta}` : size;
-});
+const pct = $derived(uploadPercent(upload));
+const transferLabel = $derived(uploadTransferLabel(upload));
 // Determinate once bytes are flowing; a short indeterminate sweep before then.
 const indeterminate = $derived(status === "uploading" && pct == null);
 
