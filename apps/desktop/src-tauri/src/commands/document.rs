@@ -3,12 +3,12 @@
 use recast_project::Op;
 use serde_json::Value;
 
-use super::error::AppResult;
+use super::error::AppError;
 use super::run_blocking;
 use crate::control::doc;
 
 #[tauri::command]
-pub async fn doc_show(path: String) -> AppResult<Value> {
+pub async fn doc_show(path: String) -> Result<Value, AppError> {
     run_blocking("doc_show", move || doc::show(&path)).await
 }
 
@@ -18,7 +18,7 @@ pub async fn doc_apply(
     ops: Vec<Op>,
     expect_seq: Option<u64>,
     expect_hash: Option<String>,
-) -> AppResult<Value> {
+) -> Result<Value, AppError> {
     run_blocking("doc_apply", move || {
         let expect = doc::expect_of(&serde_json::json!({
             "expectSeq": expect_seq,
@@ -30,12 +30,12 @@ pub async fn doc_apply(
 }
 
 #[tauri::command]
-pub async fn doc_since(path: String, seq: u64) -> AppResult<Value> {
+pub async fn doc_since(path: String, seq: u64) -> Result<Value, AppError> {
     run_blocking("doc_since", move || doc::since(&path, seq)).await
 }
 
 /// The blur and idle hook: the file is exactly current the moment editing stops.
 #[tauri::command]
-pub async fn doc_flush(path: String) -> AppResult<Value> {
+pub async fn doc_flush(path: String) -> Result<Value, AppError> {
     run_blocking("doc_flush", move || doc::flush(&path)).await
 }

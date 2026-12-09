@@ -21,7 +21,7 @@ use tauri::{ipc::Channel, AppHandle, Emitter, Manager};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 
-use super::error::{AppError, AppResult};
+use super::error::AppError;
 
 const KEYRING_SERVICE: &str = "com.kanakkholwal.recast";
 const KEYRING_ENTRY: &str = "gdrive-refresh-token";
@@ -660,7 +660,7 @@ async fn fetch_email(client: &Client, access_token: &str) -> Option<String> {
 /// page, awaits the redirect, exchanges the code for tokens, persists the
 /// refresh token, and emits `gdrive:connected` on success.
 #[tauri::command]
-pub async fn gdrive_connect(app: AppHandle) -> AppResult<()> {
+pub async fn gdrive_connect(app: AppHandle) -> Result<(), AppError> {
     let (client_id, _) = require_credentials()?;
     let client = http_client()?;
 
@@ -720,7 +720,7 @@ pub async fn gdrive_connect(app: AppHandle) -> AppResult<()> {
 }
 
 #[tauri::command]
-pub async fn gdrive_status() -> AppResult<GdriveStatus> {
+pub async fn gdrive_status() -> Result<GdriveStatus, AppError> {
     if read_refresh_token().is_none() {
         return Ok(GdriveStatus {
             connected: false,
@@ -748,7 +748,7 @@ pub async fn gdrive_status() -> AppResult<GdriveStatus> {
 }
 
 #[tauri::command]
-pub async fn gdrive_disconnect() -> AppResult<()> {
+pub async fn gdrive_disconnect() -> Result<(), AppError> {
     let token = read_refresh_token();
     if let Some(token) = token {
         if let Ok(client) = http_client() {
@@ -874,7 +874,7 @@ pub async fn gdrive_upload(
     path: String,
     upload_id: String,
     on_progress: Channel<GdriveUploadProgress>,
-) -> AppResult<GdriveUploadResult> {
+) -> Result<GdriveUploadResult, AppError> {
     let cancel = upload_cancel_flag(&upload_id);
     let result = gdrive_upload_inner(&on_progress, &path, cancel.clone()).await;
     drop_upload_cancel_flag(&upload_id);

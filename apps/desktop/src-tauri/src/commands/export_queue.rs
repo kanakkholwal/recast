@@ -391,7 +391,7 @@ pub async fn enqueue_export(
     app: AppHandle,
     mut request: ExportRequest,
     state: State<'_, AppState>,
-) -> AppResult<Vec<String>> {
+) -> Result<Vec<String>, AppError> {
     // One extra ffprobe per enqueue buys rejecting bad JSON at the IPC door instead of a confusing crash mid-encode.
     let input_path = PathBuf::from(&request.input_path);
     let source_video: PathBuf =
@@ -493,7 +493,7 @@ pub async fn enqueue_export(
 pub async fn save_browser_export_video(
     app: AppHandle,
     request: tauri::ipc::Request<'_>,
-) -> AppResult<String> {
+) -> Result<String, AppError> {
     let bytes: Vec<u8> = match request.body() {
         tauri::ipc::InvokeBody::Raw(bytes) => bytes.clone(),
         tauri::ipc::InvokeBody::Json(serde_json::Value::Array(arr)) => arr
@@ -523,7 +523,7 @@ pub async fn save_browser_export_video(
 
 /// The whole queue (queued, running, and undismissed terminal jobs), oldest first.
 #[tauri::command]
-pub async fn list_export_jobs(state: State<'_, AppState>) -> AppResult<Vec<ExportJobDto>> {
+pub async fn list_export_jobs(state: State<'_, AppState>) -> Result<Vec<ExportJobDto>, AppError> {
     let db = state.db.clone();
     run_blocking(
         "list_export_jobs",
@@ -573,7 +573,7 @@ pub async fn cancel_export_job(
     app: AppHandle,
     id: String,
     state: State<'_, AppState>,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let db = state.db.clone();
     let id_for_db = id.clone();
     let action = run_blocking("cancel_export_job", move || -> AppResult<CancelAction> {
@@ -635,7 +635,7 @@ pub async fn dismiss_export_job(
     app: AppHandle,
     id: String,
     state: State<'_, AppState>,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let db = state.db.clone();
     let payload = run_blocking(
         "dismiss_export_job",
@@ -673,7 +673,7 @@ pub async fn retry_export_job(
     app: AppHandle,
     id: String,
     state: State<'_, AppState>,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let db = state.db.clone();
     let requeued = run_blocking("retry_export_job", move || -> AppResult<bool> {
         db.with(|c| {

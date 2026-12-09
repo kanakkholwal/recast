@@ -9,6 +9,7 @@ use super::error::{AppError, AppResult};
 use super::run_blocking;
 use super::system::get_active_output_dir;
 use super::types::{AppState, RecordingEntry, RecordingStartResult};
+use crate::camera::session::CameraGeometry;
 use crate::capture::{CaptureTarget, RegionRect};
 use crate::project::v3::ProjectWriteRequest;
 use crate::project::{ProjectMediaMetadata, ProjectMetadata, ProjectVideoMetadata};
@@ -44,7 +45,7 @@ pub async fn start_recording(
     region: Option<RegionRect>,
     options: Option<RecordingOptions>,
     state: State<'_, AppState>,
-) -> AppResult<RecordingStartResult> {
+) -> Result<RecordingStartResult, AppError> {
     // All blocking: enumeration can stall, Wayland negotiates a portal dialog, and start() spawns processes. Sync commands run on the UI thread on macOS and Linux.
     let manager = state.recording_manager.clone();
     let output_dir = get_active_output_dir(&state);
@@ -101,7 +102,7 @@ pub async fn start_recording(
 pub async fn stop_recording(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
-) -> AppResult<String> {
+) -> Result<String, AppError> {
     // `stop()` joins threads, finalizes the muxer and zips to disk; run inline on macOS's UI thread this froze the window after every recording.
     let manager = state.recording_manager.clone();
     let dest = recasts_dir(&state);
@@ -205,17 +206,17 @@ pub async fn stop_recording(
 }
 
 #[tauri::command]
-pub fn pause_recording(state: State<'_, AppState>) -> AppResult<()> {
+pub fn pause_recording(state: State<'_, AppState>) -> Result<(), AppError> {
     Ok(state.recording_manager.pause()?)
 }
 
 #[tauri::command]
-pub fn resume_recording(state: State<'_, AppState>) -> AppResult<()> {
+pub fn resume_recording(state: State<'_, AppState>) -> Result<(), AppError> {
     Ok(state.recording_manager.resume()?)
 }
 
 #[tauri::command]
-pub fn is_recording_paused(state: State<'_, AppState>) -> AppResult<bool> {
+pub fn is_recording_paused(state: State<'_, AppState>) -> Result<bool, AppError> {
     Ok(state.recording_manager.is_paused())
 }
 
@@ -223,7 +224,7 @@ pub fn is_recording_paused(state: State<'_, AppState>) -> AppResult<bool> {
 pub fn update_camera_preview_state(
     state: CameraPreviewUpdate,
     app_state: State<'_, AppState>,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     Ok(app_state
         .recording_manager
         .update_camera_preview_state(state)?)
@@ -235,7 +236,7 @@ pub fn update_camera_preview_state(
 pub async fn start_camera_preview(
     device: String,
     on_frame: Channel<tauri::ipc::InvokeResponseBody>,
-) -> AppResult<crate::camera::session::CameraGeometry> {
+) -> Result<CameraGeometry, AppError> {
     run_blocking("start_camera_preview", move || {
         crate::camera::session::start(
             &device,
@@ -250,7 +251,7 @@ pub async fn start_camera_preview(
 /// Release the camera held by `session`. Ignores a stale token, so the preview
 /// window being replaced cannot close the camera its replacement just opened.
 #[tauri::command]
-pub async fn stop_camera_preview(session: u64) -> AppResult<()> {
+pub async fn stop_camera_preview(session: u64) -> Result<(), AppError> {
     run_blocking("stop_camera_preview", move || {
         crate::camera::session::stop(session);
         Ok::<_, AppError>(())
@@ -264,7 +265,7 @@ pub async fn stop_camera_preview(session: u64) -> AppResult<()> {
 pub async fn import_project_archive(
     state: State<'_, AppState>,
     archive_path: String,
-) -> AppResult<String> {
+) -> Result<String, AppError> {
     let dir = recasts_dir(&state);
     run_blocking("import", move || {
         let source = PathBuf::from(&archive_path);
@@ -288,13 +289,13 @@ pub async fn import_project_archive(
 
 // Async plus spawn_blocking: the scan stats every file, hundreds of ms on a big library, and a sync command runs on the UI thread.
 #[tauri::command]
-pub async fn list_recasts(state: State<'_, AppState>) -> AppResult<Vec<RecordingEntry>> {
+pub async fn list_recasts(state: State<'_, AppState>) -> Result<Vec<RecordingEntry>, AppError> {
     let dir = recasts_dir(&state);
     run_blocking("list_recasts", move || list_files_by_ext(&dir, &["recast"])).await
 }
 
 #[tauri::command]
-pub async fn list_exports(state: State<'_, AppState>) -> AppResult<Vec<RecordingEntry>> {
+pub async fn list_exports(state: State<'_, AppState>) -> Result<Vec<RecordingEntry>, AppError> {
     let dir = exports_dir(&state);
     run_blocking("list_exports", move || {
         list_files_by_ext(&dir, &["mp4", "webm", "gif"])
@@ -307,7 +308,7 @@ pub async fn list_exports(state: State<'_, AppState>) -> AppResult<Vec<Recording
 /// file's captions with no loaded project. Off the main thread (a sync command
 /// would freeze the macOS WebView).
 #[tauri::command]
-pub async fn caption_sidecar_vtt(media_path: String) -> AppResult<Option<String>> {
+pub async fn caption_sidecar_vtt(media_path: String) -> Result<Option<String>, AppError> {
     run_blocking("caption_sidecar_vtt", move || {
         Ok::<_, AppError>(crate::transcription::subtitles::read_caption_sidecar(
             Path::new(&media_path),

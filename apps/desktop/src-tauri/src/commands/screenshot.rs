@@ -12,7 +12,7 @@ use serde::Serialize;
 use super::ffmpeg::{encode_png_bytes, encode_thumbnail_base64};
 use tauri::State;
 
-use super::error::{AppError, AppResult};
+use super::error::AppError;
 use super::system::get_active_output_dir;
 use crate::capture::{CaptureTarget, RegionRect};
 use crate::AppState;
@@ -100,7 +100,7 @@ pub async fn capture_region_shot(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
     rect: RegionRect,
-) -> AppResult<Screenshot> {
+) -> Result<Screenshot, AppError> {
     // Read the directory before the await: a state guard cannot cross one.
     let out = get_active_output_dir(&state)
         .join(SCREENSHOT_DIR)

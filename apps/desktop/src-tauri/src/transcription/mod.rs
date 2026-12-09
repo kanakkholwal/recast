@@ -22,7 +22,9 @@ use tauri::{ipc::Channel, AppHandle};
 use tokio::fs;
 
 use capabilities::DeviceCapabilities;
+use models::ModelCapabilities;
 use models::{CaptionModel, Engine as ModelEngine, ModelSource, Runtime};
+use remote::RemoteEndpoint;
 
 use crate::commands::error::{AppError, AppResult};
 use crate::commands::run_blocking;
@@ -111,7 +113,7 @@ pub struct CaptionModelInfo {
     /// reason the runtime is unavailable when that's the blocker.
     pub warning: Option<String>,
     // - catalog presentation (passed through from the registry) -
-    pub capabilities: models::ModelCapabilities,
+    pub capabilities: ModelCapabilities,
     pub language_count: Option<u32>,
     pub speed_score: Option<u8>,
     pub accuracy_score: Option<u8>,
@@ -167,7 +169,7 @@ pub(crate) struct TranscribeProgress {
 /// Catalog + per-model install state. Cheap disk checks; async to honour the
 /// no-sync-commands rule.
 #[tauri::command]
-pub async fn list_caption_models(app: AppHandle) -> AppResult<Vec<CaptionModelInfo>> {
+pub async fn list_caption_models(app: AppHandle) -> Result<Vec<CaptionModelInfo>, AppError> {
     let caps = capabilities::detect();
     let infos = models::all_models(&app)
         .into_iter()
@@ -227,7 +229,7 @@ pub async fn list_caption_models(app: AppHandle) -> AppResult<Vec<CaptionModelIn
 /// Report this device's OS / arch / RAM / GPU so the UI can explain why a model
 /// is disabled or warned.
 #[tauri::command]
-pub async fn caption_capabilities() -> AppResult<DeviceCapabilities> {
+pub async fn caption_capabilities() -> Result<DeviceCapabilities, AppError> {
     Ok(capabilities::detect())
 }
 
@@ -239,7 +241,7 @@ pub async fn download_caption_model(
     app: AppHandle,
     id: String,
     on_progress: Channel<DownloadProgress>,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let model = models::find(&app, &id)
         .ok_or_else(|| AppError::msg(format!("unknown caption model: {id}")))?;
     if model.files.is_empty() {
@@ -288,7 +290,7 @@ pub async fn download_caption_model(
 
 /// Remove a downloaded model's files.
 #[tauri::command]
-pub async fn delete_caption_model(app: AppHandle, id: String) -> AppResult<()> {
+pub async fn delete_caption_model(app: AppHandle, id: String) -> Result<(), AppError> {
     let dir = models::model_dir(&app, &id)?;
     if dir.exists() {
         fs::remove_dir_all(&dir)
@@ -308,7 +310,7 @@ pub async fn transcribe_project(
     model_id: String,
     language: Option<String>,
     on_phase: Channel<TranscribeProgress>,
-) -> AppResult<Transcript> {
+) -> Result<Transcript, AppError> {
     cancel::begin();
     let model = models::find(&app, &model_id)
         .ok_or_else(|| AppError::msg(format!("unknown caption model: {model_id}")))?;
@@ -482,7 +484,7 @@ pub async fn transcribe_for_paths(
 /// a video path but no audio track (recorded with mic + system audio off), and
 /// there's nothing to transcribe then. ffprobe subprocess → async + blocking.
 #[tauri::command]
-pub async fn has_transcribable_audio(paths: Vec<String>) -> AppResult<bool> {
+pub async fn has_transcribable_audio(paths: Vec<String>) -> Result<bool, AppError> {
     tokio::task::spawn_blocking(move || {
         paths
             .iter()
@@ -507,7 +509,9 @@ pub struct RemoteAsrEndpointInfo {
 
 /// List configured remote endpoints (with key-present flags, not the keys).
 #[tauri::command]
-pub async fn list_remote_asr_endpoints(app: AppHandle) -> AppResult<Vec<RemoteAsrEndpointInfo>> {
+pub async fn list_remote_asr_endpoints(
+    app: AppHandle,
+) -> Result<Vec<RemoteAsrEndpointInfo>, AppError> {
     Ok(remote::read_endpoints(&app)
         .into_iter()
         .map(|ep| {
@@ -525,21 +529,21 @@ pub async fn list_remote_asr_endpoints(app: AppHandle) -> AppResult<Vec<RemoteAs
 #[tauri::command]
 pub async fn set_remote_asr_endpoint(
     app: AppHandle,
-    endpoint: remote::RemoteEndpoint,
-) -> AppResult<remote::RemoteEndpoint> {
+    endpoint: RemoteEndpoint,
+) -> Result<RemoteEndpoint, AppError> {
     remote::upsert_endpoint(&app, endpoint).map_err(AppError::msg)
 }
 
 /// Remove a remote endpoint and its stored key.
 #[tauri::command]
-pub async fn delete_remote_asr_endpoint(app: AppHandle, id: String) -> AppResult<()> {
+pub async fn delete_remote_asr_endpoint(app: AppHandle, id: String) -> Result<(), AppError> {
     remote::delete_endpoint(&app, &id).map_err(AppError::msg)
 }
 
 /// Store (or, with an empty value, clear) a remote endpoint's API key in the OS
 /// keyring. Write-only by design: there is no command that returns the key.
 #[tauri::command]
-pub async fn set_remote_asr_key(app: AppHandle, id: String, key: String) -> AppResult<()> {
+pub async fn set_remote_asr_key(app: AppHandle, id: String, key: String) -> Result<(), AppError> {
     if !remote::read_endpoints(&app).iter().any(|e| e.id == id) {
         return Err(AppError::from("unknown remote endpoint"));
     }
@@ -556,7 +560,7 @@ pub async fn export_captions(
     transcript: Transcript,
     format: String,
     dest_path: String,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let body = match format.as_str() {
         "srt" => subtitles::to_srt(&transcript),
         "vtt" => subtitles::to_vtt(&transcript),

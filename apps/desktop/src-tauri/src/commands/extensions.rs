@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager};
 use tokio::fs;
 
 use super::assets::{ensure_one, AssetEntry};
-use super::error::{AppError, AppResult};
+use super::error::AppError;
 
 /// Manifest as published by a pack author / curated registry. `contributes` is
 /// kept opaque (`serde_json::Value`) — the frontend interprets the per-kind
@@ -235,7 +235,7 @@ fn build_installed(dir: &Path, manifest: ExtensionManifest, enabled: bool) -> In
 pub async fn install_extension(
     app: AppHandle,
     manifest_url: String,
-) -> AppResult<InstalledExtension> {
+) -> Result<InstalledExtension, AppError> {
     if !url_allowed(&manifest_url) {
         return Err(AppError::from(
             "manifest URL must be https (localhost allowed for dev)",
@@ -322,7 +322,7 @@ pub(crate) fn enabled_manifests(app: &AppHandle) -> Vec<ExtensionManifest> {
 
 /// No-network: enumerate installed packs from disk (used for startup hydration).
 #[tauri::command]
-pub fn list_installed_extensions(app: AppHandle) -> AppResult<Vec<InstalledExtension>> {
+pub fn list_installed_extensions(app: AppHandle) -> Result<Vec<InstalledExtension>, AppError> {
     let base = extensions_dir(&app)?;
     let mut out = Vec::new();
     let Ok(read) = std::fs::read_dir(&base) else {
@@ -345,7 +345,11 @@ pub fn list_installed_extensions(app: AppHandle) -> AppResult<Vec<InstalledExten
 
 /// Toggle a pack's enabled flag (without deleting its files).
 #[tauri::command]
-pub async fn set_extension_enabled(app: AppHandle, ext_id: String, enabled: bool) -> AppResult<()> {
+pub async fn set_extension_enabled(
+    app: AppHandle,
+    ext_id: String,
+    enabled: bool,
+) -> Result<(), AppError> {
     if !is_safe_ext_id(&ext_id) {
         return Err(AppError::msg(format!("unsafe extension id '{ext_id}'")));
     }
@@ -361,7 +365,7 @@ pub async fn set_extension_enabled(app: AppHandle, ext_id: String, enabled: bool
 
 /// Remove a pack and all its files.
 #[tauri::command]
-pub async fn uninstall_extension(app: AppHandle, ext_id: String) -> AppResult<()> {
+pub async fn uninstall_extension(app: AppHandle, ext_id: String) -> Result<(), AppError> {
     if !is_safe_ext_id(&ext_id) {
         return Err(AppError::msg(format!("unsafe extension id '{ext_id}'")));
     }
@@ -378,7 +382,7 @@ pub async fn uninstall_extension(app: AppHandle, ext_id: String) -> AppResult<()
 /// frontend gallery to render. The index is expected to list packs with their
 /// manifest URLs + display metadata.
 #[tauri::command]
-pub async fn fetch_extension_registry(index_url: String) -> AppResult<serde_json::Value> {
+pub async fn fetch_extension_registry(index_url: String) -> Result<serde_json::Value, AppError> {
     if !url_allowed(&index_url) {
         return Err(AppError::from(
             "registry index URL must be https (localhost allowed for dev)",
@@ -403,7 +407,7 @@ const PREVIEW_MAX_BYTES: usize = 4 * 1024 * 1024;
 /// One remote pack asset as bytes, for the details dialog. Release hosts serve SVG as `application/octet-stream`
 /// with `attachment`, which an `<img>` refuses, and the release CSP keeps the webview from fetching it itself.
 #[tauri::command]
-pub async fn fetch_extension_asset(url: String) -> AppResult<Vec<u8>> {
+pub async fn fetch_extension_asset(url: String) -> Result<Vec<u8>, AppError> {
     if !url_allowed(&url) {
         return Err(AppError::from(
             "asset URL must be https (localhost allowed for dev)",

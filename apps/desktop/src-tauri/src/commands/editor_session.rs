@@ -8,7 +8,7 @@ use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use super::error::AppResult;
+use super::error::AppError;
 use super::system::write_atomic;
 use super::types::{AppState, EditorSession, EditorWriterKind};
 
@@ -245,7 +245,7 @@ pub(crate) fn commit(state: &AppState, app: &AppHandle) {
 }
 
 #[tauri::command]
-pub async fn get_editor_session(state: State<'_, AppState>) -> AppResult<EditorSession> {
+pub async fn get_editor_session(state: State<'_, AppState>) -> Result<EditorSession, AppError> {
     Ok(snapshot(&state))
 }
 
@@ -257,7 +257,7 @@ pub async fn acquire_editor_write(
     state: State<'_, AppState>,
     project_path: String,
     writer_id: String,
-) -> AppResult<EditorSession> {
+) -> Result<EditorSession, AppError> {
     try_acquire_write(
         &state,
         PathBuf::from(project_path),
@@ -275,7 +275,7 @@ pub async fn release_editor_write(
     app: AppHandle,
     state: State<'_, AppState>,
     writer_id: String,
-) -> AppResult<bool> {
+) -> Result<bool, AppError> {
     let released = release_if_owner(&state, &writer_id);
     if released {
         commit(&state, &app);
@@ -289,7 +289,7 @@ pub async fn release_editor_write(
 pub async fn force_release_editor_write(
     app: AppHandle,
     state: State<'_, AppState>,
-) -> AppResult<Option<EditorWriterKind>> {
+) -> Result<Option<EditorWriterKind>, AppError> {
     let prior = force_release(&state);
     commit(&state, &app);
     Ok(prior)

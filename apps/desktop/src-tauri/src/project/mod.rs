@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::capture::CaptureTarget;
 use crate::recording::RecordingStats;
+use crate::recording::TrackOffsets;
 
 use std::path::{Path, PathBuf};
 
@@ -16,7 +17,8 @@ pub mod watch;
 /// On-disk shape a project was opened from. One variant: a project is a directory.
 /// It stays an enum so `Option<Format>` keeps saying "project" against "plain video".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+// camelCase == lowercase for these one-word variants; tauri-typegen only understands camelCase.
+#[serde(rename_all = "camelCase")]
 pub enum Format {
     V3,
 }
@@ -101,7 +103,7 @@ pub struct ProjectMediaMetadata {
     /// to video frame 0. Absent on bundles written before offsets were
     /// measured, which read as "assume aligned" (the old behaviour).
     #[serde(default)]
-    pub track_offsets: crate::recording::TrackOffsets,
+    pub track_offsets: TrackOffsets,
 }
 
 #[cfg(test)]

@@ -7,7 +7,7 @@ use std::sync::atomic::Ordering;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
-use super::error::{AppError, AppResult};
+use super::error::AppError;
 use super::types::{AppState, CaptureIntent};
 
 /// Emitted with the new `ProfilesSnapshot` whenever the profile set changes.
@@ -283,7 +283,7 @@ pub fn set_profiles(
 }
 
 #[tauri::command]
-pub fn use_profile(app: AppHandle, id: String) -> AppResult<CaptureIntent> {
+pub fn use_profile(app: AppHandle, id: String) -> Result<CaptureIntent, AppError> {
     use_profile_by_id(&app, &id).map_err(AppError::msg)
 }
 

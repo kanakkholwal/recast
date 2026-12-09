@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use tauri::State;
 use zip::ZipArchive;
 
-use crate::commands::error::AppResult;
+use crate::commands::error::AppError;
 use crate::commands::types::AppState;
 use crate::project::ProjectMetadata;
 use crate::tray;
@@ -31,7 +31,7 @@ pub fn take_pending_new_recording(state: State<'_, AppState>) -> bool {
 }
 
 #[tauri::command]
-pub fn peek_recast_project(path: String) -> AppResult<ProjectMetadata> {
+pub fn peek_recast_project(path: String) -> Result<ProjectMetadata, AppError> {
     Ok(peek_recast_project_inner(&PathBuf::from(&path))?)
 }
 

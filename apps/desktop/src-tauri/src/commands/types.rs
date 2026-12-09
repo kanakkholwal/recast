@@ -7,6 +7,9 @@ use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri_plugin_global_shortcut::Shortcut;
 
+use crate::commands::export::cuts_speed::TimeSpanWire;
+use crate::project::Format;
+use crate::recording::TrackOffsets;
 use crate::render::graph::RenderState;
 
 pub const THUMBNAIL_WIDTH: u32 = 320;
@@ -108,11 +111,11 @@ pub struct EditorDocument {
     pub camera_capture: CameraCapture,
     /// Measured lag of each companion track behind video frame 0, so the
     /// preview lines them up the same way the export does.
-    pub track_offsets: crate::recording::TrackOffsets,
+    pub track_offsets: TrackOffsets,
     pub metadata: VideoMetadata,
     pub render_state: RenderState,
     /// `None` for a plain video opened without a project.
-    pub format: Option<crate::project::Format>,
+    pub format: Option<Format>,
     /// True when the editor must convert a `.recast` archive into a project directory before loading it.
     pub needs_migration: bool,
 }
@@ -378,7 +381,7 @@ pub struct ExportRequest {
     /// export replays it instead of re-deriving the same thing from the render
     /// state; absent payloads (agent/MCP, older queued jobs) still derive.
     #[serde(default)]
-    pub time_map: Option<Vec<crate::commands::export::cuts_speed::TimeSpanWire>>,
+    pub time_map: Option<Vec<TimeSpanWire>>,
     /// Browser-rendered, already-composited video (Phase 4): when present the job
     /// takes the mux-only path (`-c:v copy` + audio) instead of the Rust
     /// filter_complex compositor. Absent = the classic full Rust export.
@@ -478,7 +481,8 @@ pub struct AppState {
 /// Who currently holds the editor write-lock, if anyone; both the UI and an agent go through the same `try_acquire_write`.
 /// The discriminator exists so the GUI can say "Agent is editing" rather than "you are editing", since it is implicitly its own holder once a project is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+// camelCase == lowercase for these one-word variants; tauri-typegen only understands camelCase.
+#[serde(rename_all = "camelCase")]
 pub enum EditorWriterKind {
     Ui,
     Agent,
