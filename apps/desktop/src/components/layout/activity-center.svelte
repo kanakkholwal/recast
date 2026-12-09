@@ -1,17 +1,9 @@
 <script lang="ts">
-/**
- * Titlebar activity center: a bell button that surfaces background upload
- * progress (Recast Cloud + Google Drive) and their completions in a popover.
- * Minimizing the share dialog lands here. The button badges the pending count
- * and the icon pulses while anything is uploading.
- */
-
 import { exportEtaMs, formatElapsed } from "@recast/editor/lib/format/time";
 import {
 	BrandGoogleDrive,
 	CheckCircle2,
 	Clock,
-	Copy,
 	ExternalLink,
 	Film,
 	FolderOpen,
@@ -32,6 +24,14 @@ import { cloudShare } from "$lib/stores/cloudShare.svelte";
 import { type ExportItem, exportActivity } from "$lib/stores/exportActivity.svelte";
 import { gdrive } from "$lib/stores/gdrive.svelte";
 import { cloudPhaseLabel, uploadPct } from "../corner-notifications.logic";
+import UploadActivityRow from "./UploadActivityRow.svelte";
+
+/**
+ * Titlebar activity center: a bell button that surfaces background upload
+ * progress (Recast Cloud + Google Drive) and their completions in a popover.
+ * Minimizing the share dialog lands here. The button badges the pending count
+ * and the icon pulses while anything is uploading.
+ */
 
 // Cloud uploads shown in a foreground dialog are hidden here and reappear on minimize.
 const cloudItems = $derived(
@@ -144,23 +144,6 @@ function openShare(path: string) {
 function openDrive(uploadId: string) {
 	open = false;
 	gdrive.setForeground(uploadId);
-}
-
-async function copy(link: string, label: string) {
-	try {
-		await navigator.clipboard.writeText(link);
-		toast.success(label);
-	} catch (e) {
-		toast.error(`Could not copy link: ${e}`);
-	}
-}
-async function openLink(link: string) {
-	try {
-		const { openUrl } = await import("@tauri-apps/plugin-opener");
-		await openUrl(link);
-	} catch {
-		window.open(link, "_blank", "noopener");
-	}
 }
 </script>
 
@@ -368,64 +351,25 @@ async function openLink(link: string) {
 					</div>
 				{/each}
 
-				<!-- Recast Cloud shares. The info area is the click target that reopens
-				     the dialog; the action buttons are siblings, so no interactive
-				     control is nested inside another. -->
 				{#each cloudItems as up (up.sourcePath)}
-					<div class="flex flex-col gap-2 px-3 py-2.5">
-						<div class="flex items-start gap-2.5">
-							<button
-								type="button"
-								title="Open share"
-								onclick={() => openShare(up.sourcePath)}
-								class="-my-1 flex min-w-0 flex-1 items-start gap-2.5 rounded-md py-1 text-left outline-none transition-colors hover:bg-foreground/3 focus-visible:bg-foreground/3"
-							>
-								<span
-									class={cn(
-										"grid size-7 shrink-0 place-items-center rounded-lg",
-										up.status === "error"
-											? "bg-destructive/10 text-destructive"
-											: up.status === "complete"
-												? "bg-success/10 text-success"
-												: "bg-primary/10 text-primary",
-									)}
-								>
-									{#if up.status === "uploading"}
-										<RecastMark class="size-3.5 motion-safe:animate-pulse" />
-									{:else if up.status === "complete"}
-										<CheckCircle2 class="size-3.5" />
-									{:else}
-										<TriangleAlert class="size-3.5" />
-									{/if}
-								</span>
-								<div class="min-w-0 flex-1">
-									<p class="text-[12px] font-semibold leading-tight text-foreground">
-										{#if up.status === "uploading"}
-											{cloudPhaseLabel(up.phase)}
-										{:else if up.status === "complete"}
-											Shared to Recast Cloud
-										{:else}
-											Share failed
-										{/if}
-									</p>
-									<p
-										class="mt-0.5 truncate text-[11px] text-muted-foreground"
-										title={up.fileName}
-									>
-										{up.status === "error" && up.error ? up.error : up.fileName}
-									</p>
-								</div>
-							</button>
-							<button
-								type="button"
-								class="-mr-1 -mt-0.5 shrink-0 rounded-md p-1 text-muted-foreground/60 transition-colors hover:bg-foreground/5 hover:text-foreground"
-								aria-label="Dismiss"
-								onclick={() => cloudShare.dismiss(up.sourcePath)}
-							>
-								<X class="size-3.5" />
-							</button>
-						</div>
-						{#if up.status === "uploading"}
+					<UploadActivityRow
+						status={up.status}
+						icon={RecastMark}
+						title={up.status === "uploading"
+							? cloudPhaseLabel(up.phase)
+							: up.status === "complete"
+								? "Shared to Recast Cloud"
+								: "Share failed"}
+						fileName={up.fileName}
+						error={up.error}
+						openTitle="Open share"
+						onOpen={() => openShare(up.sourcePath)}
+						onDismiss={() => cloudShare.dismiss(up.sourcePath)}
+						link={up.shareUrl}
+						linkOpenLabel="Open"
+						linkCopiedMessage="Share link copied."
+					>
+						{#snippet progress()}
 							<div class="h-1 overflow-hidden rounded-full bg-muted">
 								{#if up.phase === "uploading" && up.totalBytes > 0}
 									<div
@@ -438,88 +382,31 @@ async function openLink(link: string) {
 									></div>
 								{/if}
 							</div>
-						{:else if up.status === "complete" && up.shareUrl}
-							<div class="flex items-center justify-end gap-1.5">
-								<Button
-									size="xs"
-									variant="ghost"
-									class="h-7 gap-1.5"
-									onclick={() => copy(up.shareUrl!, "Share link copied.")}
-								>
-									<Copy class="size-3" /> Copy link
-								</Button>
-								<Button
-									size="xs"
-									class="h-7 gap-1.5"
-									onclick={() => openLink(up.shareUrl!)}
-								>
-									<ExternalLink class="size-3" /> Open
-								</Button>
-							</div>
-						{/if}
-					</div>
+						{/snippet}
+					</UploadActivityRow>
 				{/each}
 
-				<!-- Google Drive uploads. The info area is the click target that reopens
-				     the dialog; the action buttons are siblings, so no interactive
-				     control is nested inside another. -->
 				{#each driveItems as up (up.uploadId)}
-					<div class="flex flex-col gap-2 px-3 py-2.5">
-						<div class="flex items-start gap-2.5">
-							<button
-								type="button"
-								title="Open upload"
-								onclick={() => openDrive(up.uploadId)}
-								class="-my-1 flex min-w-0 flex-1 items-start gap-2.5 rounded-md py-1 text-left outline-none transition-colors hover:bg-foreground/3 focus-visible:bg-foreground/3"
-							>
-								<span
-									class={cn(
-										"grid size-7 shrink-0 place-items-center rounded-lg",
-										up.status === "error"
-											? "bg-destructive/10 text-destructive"
-											: up.status === "complete"
-												? "bg-success/10 text-success"
-												: "bg-primary/10 text-primary",
-									)}
-								>
-									{#if up.status === "uploading"}
-										<BrandGoogleDrive class="size-3.5 motion-safe:animate-pulse" />
-									{:else if up.status === "complete"}
-										<CheckCircle2 class="size-3.5" />
-									{:else}
-										<TriangleAlert class="size-3.5" />
-									{/if}
-								</span>
-								<div class="min-w-0 flex-1">
-									<p class="text-[12px] font-semibold leading-tight text-foreground">
-										{#if up.status === "uploading"}
-											Uploading to Drive
-										{:else if up.status === "complete"}
-											Uploaded to Drive
-										{:else if up.status === "cancelled"}
-											Upload cancelled
-										{:else}
-											Upload failed
-										{/if}
-									</p>
-									<p
-										class="mt-0.5 truncate text-[11px] text-muted-foreground"
-										title={up.fileName}
-									>
-										{up.status === "error" && up.error ? up.error : up.fileName}
-									</p>
-								</div>
-							</button>
-							<button
-								type="button"
-								class="-mr-1 -mt-0.5 shrink-0 rounded-md p-1 text-muted-foreground/60 transition-colors hover:bg-foreground/5 hover:text-foreground"
-								aria-label="Dismiss"
-								onclick={() => gdrive.dismissUpload(up.uploadId)}
-							>
-								<X class="size-3.5" />
-							</button>
-						</div>
-						{#if up.status === "uploading"}
+					<UploadActivityRow
+						status={up.status}
+						icon={BrandGoogleDrive}
+						title={up.status === "uploading"
+							? "Uploading to Drive"
+							: up.status === "complete"
+								? "Uploaded to Drive"
+								: up.status === "cancelled"
+									? "Upload cancelled"
+									: "Upload failed"}
+						fileName={up.fileName}
+						error={up.error}
+						openTitle="Open upload"
+						onOpen={() => openDrive(up.uploadId)}
+						onDismiss={() => gdrive.dismissUpload(up.uploadId)}
+						link={up.webViewLink}
+						linkOpenLabel="Open in Drive"
+						linkCopiedMessage="Drive link copied."
+					>
+						{#snippet progress()}
 							<div class="h-1 overflow-hidden rounded-full bg-muted">
 								<div
 									class="h-full rounded-full bg-primary transition-[width] duration-200"
@@ -527,9 +414,7 @@ async function openLink(link: string) {
 								></div>
 							</div>
 							<div class="flex items-center justify-between">
-								<span
-									class="text-[10px] font-medium tabular-nums text-muted-foreground"
-								>
+								<span class="text-[10px] font-medium tabular-nums text-muted-foreground">
 									{uploadPct(up.bytesSent, up.totalBytes)}%
 								</span>
 								<button
@@ -540,26 +425,8 @@ async function openLink(link: string) {
 									Cancel
 								</button>
 							</div>
-						{:else if up.status === "complete" && up.webViewLink}
-							<div class="flex items-center justify-end gap-1.5">
-								<Button
-									size="xs"
-									variant="ghost"
-									class="h-7 gap-1.5"
-									onclick={() => copy(up.webViewLink!, "Drive link copied.")}
-								>
-									<Copy class="size-3" /> Copy link
-								</Button>
-								<Button
-									size="xs"
-									class="h-7 gap-1.5"
-									onclick={() => openLink(up.webViewLink!)}
-								>
-									<ExternalLink class="size-3" /> Open in Drive
-								</Button>
-							</div>
-						{/if}
-					</div>
+						{/snippet}
+					</UploadActivityRow>
 				{/each}
 			</div>
 		{/if}

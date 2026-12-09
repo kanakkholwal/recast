@@ -50,7 +50,7 @@ export async function openProjectFromExternalPath(path: string): Promise<void> {
 	}
 
 	// No PII: the path never leaves.
-	if (await openPathInNewWindow(path, basename(path), { transparent: true })) {
+	if (await openPathInNewWindow(path, basename(path))) {
 		analytics.capture("editor_opened");
 	}
 }

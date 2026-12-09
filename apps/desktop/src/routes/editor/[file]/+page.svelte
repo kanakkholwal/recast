@@ -59,7 +59,6 @@ import {
 import type { CameraCapture } from "@recast/editor/lib/wire-types";
 import { createEditorStore, type VideoMetadata } from "@recast/editor/stores/editor-store.svelte";
 import { experimentalStore } from "@recast/editor/stores/experimental.svelte";
-import { exportPreferences } from "$lib/stores/export-preferences.svelte";
 import type { IconComponent } from "@recast/icons";
 import {
 	ArrowLeft,
@@ -90,6 +89,7 @@ import Logo from "$components/logo.svelte";
 import PlayerDialog from "$components/recast/PlayerDialog.svelte";
 import RecastMark from "$components/recast-mark.svelte";
 import EditorSkeleton from "$components/skeletons/EditorSkeleton.svelte";
+import { fileUrl } from "$lib/assetUrl";
 import { type DestinationTile, destinationTile, uploadForPath } from "$lib/cloud/destination-tile";
 import { acquireEditorWrite, releaseEditorWrite } from "$lib/editor/agent-session.tauri";
 import { tauriEditorServices } from "$lib/editor/services.tauri";
@@ -103,16 +103,16 @@ import {
 	listExports,
 	loadEditorDocument,
 	migrateProject,
-	saveProjectEdits,
 	openFileLocation,
+	saveProjectEdits,
 } from "$lib/ipc";
-import { fileUrl } from "$lib/assetUrl";
 import { log } from "$lib/logger";
 import { generateAutoZoom } from "$lib/services/analysis";
 import { isShareSupported, shareRecording } from "$lib/share";
 import { shareTargetFor } from "$lib/share-target";
 import { registerShortcutHandlers } from "$lib/shortcuts/registry.svelte";
 import { cloudShare } from "$lib/stores/cloudShare.svelte";
+import { exportPreferences } from "$lib/stores/export-preferences.svelte";
 import { type ExportTelemetry, exportActivity } from "$lib/stores/exportActivity.svelte";
 import { gdrive } from "$lib/stores/gdrive.svelte";
 import { settingsHref } from "../../(app)/settings/settings-tabs";
@@ -2266,23 +2266,20 @@ const EXPORT_STAGES: ExportStage[] = ["prepare", "render", "finalise"];
          keeps the strip anchored under the header and the actions at the base. -->
     <div class="min-h-0 flex-1"></div>
 
-    <footer
-      class="flex shrink-0 items-center justify-end gap-1.5 border-t border-border/40 bg-muted/30 px-3 py-2.5"
-    >
-      <Button variant="ghost" size="xs" onclick={dismissExportResult}
-        >Dismiss</Button
-      >
-      <Button
-        variant="default"
-        size="xs"
-        class="gap-1.5"
-        onclick={handleExport}
-      >
-        <Upload class="size-3" />
-        Export again
-      </Button>
-    </footer>
+    {@render exportResultFooter("Export again")}
   </div>
+{/snippet}
+
+{#snippet exportResultFooter(retryLabel: string)}
+  <footer
+    class="flex shrink-0 items-center justify-end gap-1.5 border-t border-border/40 bg-muted/30 px-3 py-2.5"
+  >
+    <Button variant="ghost" size="xs" onclick={dismissExportResult}>Dismiss</Button>
+    <Button variant="default" size="xs" class="gap-1.5" onclick={handleExport}>
+      <Upload class="size-3" />
+      {retryLabel}
+    </Button>
+  </footer>
 {/snippet}
 
 {#snippet errorPanel()}
@@ -2331,22 +2328,7 @@ const EXPORT_STAGES: ExportStage[] = ["prepare", "render", "finalise"];
           class="whitespace-pre-wrap wrap-break-word font-mono text-[10px] leading-snug text-destructive">{exportResult.message}</pre>
       {/if}
     </div>
-    <footer
-      class="flex shrink-0 items-center justify-end gap-1.5 border-t border-border/40 bg-muted/30 px-3 py-2.5"
-    >
-      <Button variant="ghost" size="xs" onclick={dismissExportResult}
-        >Dismiss</Button
-      >
-      <Button
-        variant="default"
-        size="xs"
-        class="gap-1.5"
-        onclick={handleExport}
-      >
-        <Upload class="size-3" />
-        Try again
-      </Button>
-    </footer>
+    {@render exportResultFooter("Try again")}
   </div>
 {/snippet}
 

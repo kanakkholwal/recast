@@ -17,11 +17,7 @@ export function encodeEditorPath(path: string): string {
  * Open `path` in its own editor webview, or focus the one already showing it (the label derives from the path).
  * Resolves `true` when a new window was created.
  */
-export async function openPathInNewWindow(
-	path: string,
-	fileName: string,
-	{ transparent = false } = {},
-): Promise<boolean> {
+export async function openPathInNewWindow(path: string, fileName: string): Promise<boolean> {
 	const encoded = encodeEditorPath(path);
 	const label = `editor-${encoded.replace(/[^a-zA-Z0-9]/g, "").slice(0, 48)}`;
 	const existing = await WebviewWindow.getByLabel(label);
@@ -36,7 +32,6 @@ export async function openPathInNewWindow(
 		height: 960,
 		center: true,
 		decorations: false,
-		transparent,
 	});
 	return true;
 }

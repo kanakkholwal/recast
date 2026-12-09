@@ -1,6 +1,4 @@
 <script lang="ts">
-import RecastMark from "$components/recast-mark.svelte";
-import { cloudShare } from "$lib/stores/cloudShare.svelte";
 import { formatBytes } from "@recast/editor/lib/format/bytes";
 import {
 	ArrowUpRight,
@@ -25,13 +23,10 @@ import { cn } from "@recast/ui/utils";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Image } from "@unpic/svelte";
 import { onDestroy, onMount } from "svelte";
-import {
-	formatMemberSince,
-	formatUserCode,
-	initials,
-	planLabel,
-	roleLabel,
-} from "./cloud-signin.logic";
+import WorkspacePlanBadge from "$components/cloud/WorkspacePlanBadge.svelte";
+import RecastMark from "$components/recast-mark.svelte";
+import { cloudShare } from "$lib/stores/cloudShare.svelte";
+import { formatMemberSince, formatUserCode, initials, roleLabel } from "./cloud-signin.logic";
 import { CloudAuth } from "./cloud-signin.svelte";
 
 const auth = new CloudAuth();
@@ -177,7 +172,6 @@ onDestroy(() => auth.dispose());
               </DropdownMenu.Label>
               {#each cloudShare.workspaces as ws (ws.id)}
                 {@const selected = active?.id === ws.id}
-                {@const isPaid = ws.plan !== "free"}
                 <DropdownMenu.Item
                   class="gap-2 py-2"
                   onSelect={() => cloudShare.setWorkspace(ws.id)}
@@ -187,17 +181,7 @@ onDestroy(() => auth.dispose());
                       <span class="truncate text-[12px] font-medium"
                         >{ws.name}</span
                       >
-                      <span
-                        class={cn(
-                          "inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-px text-[9px] font-bold uppercase tracking-wide",
-                          isPaid
-                            ? "bg-primary/10 text-primary ring-1 ring-inset ring-primary/30"
-                            : "bg-muted text-muted-foreground ring-1 ring-inset ring-border/50",
-                        )}
-                      >
-                        {#if isPaid}<Crown class="size-2" />{/if}
-                        {planLabel(ws.plan)}
-                      </span>
+                      <WorkspacePlanBadge plan={ws.plan} />
                     </span>
                     <span class="text-[10px] text-muted-foreground">
                       {roleLabel(ws.role)} · {ws.recastsCount}
@@ -332,53 +316,25 @@ onDestroy(() => auth.dispose());
         </span>
       </div>
     </div>
-  {:else if view.kind === "denied"}
+  {:else if view.kind === "denied" || view.kind === "expired"}
+    {@const denied = view.kind === "denied"}
     <div class="flex items-center justify-between gap-3">
       <div class="flex min-w-0 items-center gap-3">
         <div
-          class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/30"
+          class={denied
+            ? "flex size-9 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/30"
+            : "flex size-9 shrink-0 items-center justify-center rounded-xl bg-warning/10 text-warning ring-1 ring-inset ring-warning/30"}
         >
           <ShieldAlert class="size-4" />
         </div>
         <div class="min-w-0">
           <div class="text-[12px] font-semibold text-foreground">
-            Sign-in denied
+            {denied ? "Sign-in denied" : "Code expired"}
           </div>
           <div class="text-[11px] text-muted-foreground">
-            Authorization was rejected in the browser.
-          </div>
-        </div>
-      </div>
-      <Button
-        variant="secondary"
-        size="sm"
-        class="h-8 gap-1.5"
-        disabled={busy}
-        onclick={startSignIn}
-      >
-        {#if inFlight === "sign-in"}
-          <LoaderCircle class="size-3.5 animate-spin" />
-          <span class="text-[11.5px]">Signing in…</span>
-        {:else}
-          <RecastMark class="size-3.5" />
-          <span class="text-[11.5px]">Try again</span>
-        {/if}
-      </Button>
-    </div>
-  {:else if view.kind === "expired"}
-    <div class="flex items-center justify-between gap-3">
-      <div class="flex min-w-0 items-center gap-3">
-        <div
-          class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-warning/10 text-warning ring-1 ring-inset ring-warning/30"
-        >
-          <ShieldAlert class="size-4" />
-        </div>
-        <div class="min-w-0">
-          <div class="text-[12px] font-semibold text-foreground">
-            Code expired
-          </div>
-          <div class="text-[11px] text-muted-foreground">
-            Take less than 30 minutes next time.
+            {denied
+              ? "Authorization was rejected in the browser."
+              : "Take less than 30 minutes next time."}
           </div>
         </div>
       </div>

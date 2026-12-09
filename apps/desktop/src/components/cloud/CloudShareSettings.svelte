@@ -1,12 +1,4 @@
 <script lang="ts">
-/**
- * Shared Recast Cloud share controls: the link (copy/open), viewer count,
- * visibility, password and expiry. Laid out to match the web QuickUpload
- * configure step (Select-based inputs, an Options card, roomy spacing). Used
- * both by ShareManageDialog and inline in the upload flow (CloudShareDialog).
- * Primes current state from the server; the parent applies via bound `save`.
- */
-
 import type { IconComponent } from "@recast/icons";
 import {
 	CalendarClock,
@@ -23,8 +15,17 @@ import { Input } from "@recast/ui/input";
 import * as Select from "@recast/ui/select";
 import { toast } from "@recast/ui/sonner";
 import { recastCloudListShares } from "$lib/ipc";
+import { copyLink, openExternal } from "$lib/links";
 import { cloudShare } from "$lib/stores/cloudShare.svelte";
 import { buildShareUpdate, toVisibility, type Visibility } from "./share-manage-dialog.logic";
+
+/**
+ * Shared Recast Cloud share controls: the link (copy/open), viewer count,
+ * visibility, password and expiry. Laid out to match the web QuickUpload
+ * configure step (Select-based inputs, an Options card, roomy spacing). Used
+ * both by ShareManageDialog and inline in the upload flow (CloudShareDialog).
+ * Primes current state from the server; the parent applies via bound `save`.
+ */
 
 let {
 	recastId,
@@ -147,22 +148,8 @@ save = async () => {
 	}
 };
 
-async function copyLink() {
-	try {
-		await navigator.clipboard.writeText(shareUrl);
-		toast.success("Share link copied.");
-	} catch (e) {
-		toast.error(`Couldn't copy: ${e}`);
-	}
-}
-async function openLink() {
-	try {
-		const { openUrl } = await import("@tauri-apps/plugin-opener");
-		await openUrl(shareUrl);
-	} catch {
-		window.open(shareUrl, "_blank", "noopener");
-	}
-}
+const copyShareLink = () => copyLink(shareUrl, "Share link copied.");
+const openShareLink = () => openExternal(shareUrl);
 </script>
 
 <div class="space-y-5">
@@ -173,7 +160,7 @@ async function openLink() {
 			variant="outline"
 			size="sm"
 			class="h-9 shrink-0 gap-1.5"
-			onclick={copyLink}
+			onclick={copyShareLink}
 		>
 			<Link2 class="size-3.5" /> Copy
 		</Button>
@@ -181,7 +168,7 @@ async function openLink() {
 			variant="outline"
 			size="sm"
 			class="h-9 shrink-0 gap-1.5"
-			onclick={openLink}
+			onclick={openShareLink}
 		>
 			<ExternalLink class="size-3.5" /> Open
 		</Button>

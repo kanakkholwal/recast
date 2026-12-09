@@ -982,15 +982,8 @@ export function isRecordingActive(): Promise<boolean> {
 	return invoke<boolean>("is_recording_active");
 }
 
-/** Persist the user's telemetry consent. `installId` seeds a fresh anonymous
- *  id when product analytics is first enabled. */
-export function setTelemetryConsent(
-	product: boolean,
-	errors: boolean,
-	installId?: string,
-): Promise<void> {
-	return invoke<void>("set_telemetry_consent", { product, errors, installId });
-}
+// Own module: the consent store needs it, and ipc.ts imports analytics, which imports the consent store.
+export { setTelemetryConsent } from "$lib/telemetry-consent-ipc";
 
 /** Whether verbose diagnostic logging is enabled. */
 export function getDiagnosticLogging(): Promise<boolean> {

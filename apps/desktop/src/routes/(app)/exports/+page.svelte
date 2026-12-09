@@ -42,6 +42,7 @@ import { listExports, openFileLocation, type RecordingEntry } from "$lib/ipc";
 import { cardShellClass, listClass } from "$lib/library/card-styles";
 import { createLibraryPage } from "$lib/library/library-page.svelte";
 import { canReportCount } from "$lib/library/status";
+import { copyLink, openExternal } from "$lib/links";
 import { morph } from "$lib/morph";
 import { isShareSupported, shareRecording } from "$lib/share";
 import { shareTargetFor } from "$lib/share-target";
@@ -128,26 +129,14 @@ function beginCloudShare(path: string, title: string, workspaceId: string | unde
 	requestAnimationFrame(() => cloudShare.setForeground(path));
 }
 
-async function copyCloudLink(entry: RecordingEntry) {
+function copyCloudLink(entry: RecordingEntry) {
 	const record = cloudShare.getRecordForPath(entry.path);
-	if (!record) return;
-	try {
-		await navigator.clipboard.writeText(record.shareUrl);
-		toast.success("Share link copied.");
-	} catch (e) {
-		toast.error(`Could not copy link: ${e}`);
-	}
+	if (record) void copyLink(record.shareUrl, "Share link copied.");
 }
 
-async function openCloudLink(entry: RecordingEntry) {
+function openCloudLink(entry: RecordingEntry) {
 	const record = cloudShare.getRecordForPath(entry.path);
-	if (!record) return;
-	try {
-		const { openUrl } = await import("@tauri-apps/plugin-opener");
-		await openUrl(record.shareUrl);
-	} catch {
-		window.open(record.shareUrl, "_blank", "noopener");
-	}
+	if (record) void openExternal(record.shareUrl);
 }
 
 async function forgetCloudShare(entry: RecordingEntry) {
@@ -187,32 +176,20 @@ async function shareEntry(entry: RecordingEntry) {
 	}
 }
 
-async function copyDriveLink(entry: RecordingEntry) {
-	const record = gdrive.getRecordForPath(entry.path);
-	if (!record?.webViewLink) {
-		toast.error("No Drive link recorded for this file.");
-		return;
-	}
-	try {
-		await navigator.clipboard.writeText(record.webViewLink);
-		toast.success("Drive link copied.");
-	} catch (e) {
-		toast.error(`Could not copy link: ${e}`);
-	}
+function driveLink(entry: RecordingEntry): string | null {
+	const link = gdrive.getRecordForPath(entry.path)?.webViewLink;
+	if (!link) toast.error("No Drive link recorded for this file.");
+	return link ?? null;
 }
 
-async function openDriveLink(entry: RecordingEntry) {
-	const record = gdrive.getRecordForPath(entry.path);
-	if (!record?.webViewLink) {
-		toast.error("No Drive link recorded for this file.");
-		return;
-	}
-	try {
-		const { openUrl } = await import("@tauri-apps/plugin-opener");
-		await openUrl(record.webViewLink);
-	} catch {
-		window.open(record.webViewLink, "_blank", "noopener");
-	}
+function copyDriveLink(entry: RecordingEntry) {
+	const link = driveLink(entry);
+	if (link) void copyLink(link, "Drive link copied.");
+}
+
+function openDriveLink(entry: RecordingEntry) {
+	const link = driveLink(entry);
+	if (link) void openExternal(link);
 }
 
 async function forgetDriveLink(entry: RecordingEntry) {
