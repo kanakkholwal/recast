@@ -42,7 +42,7 @@ capturekit = { path = "../../../crates/capturekit", features = ["serde", "mock"]
 image = "0.25.10"
 
 [build-dependencies]
-tauri-build = { version = "2.5.6", features = [] }
+tauri-build = { version = "~2.6", features = [] }
 
 [dependencies]
 # Every screen, window and camera capture in the app, on all three platforms.
@@ -74,7 +74,9 @@ log = "0.4"
 parking_lot = "0.12"
 notify = "8"
 libc = "0.2"
-tauri = { version = "2.10.3", features = ["macos-private-api", "tray-icon", "image-png"] }
+# Capped: 2.12 moves to `windows` 0.62, which breaks tauri-plugin-sharekit 0.3 (only an RC supports it),
+# and 2.13 moves Linux to webkit2gtk 3, which lib.rs's media-permission hook must be ported to.
+tauri = { version = "~2.11", features = ["macos-private-api", "tray-icon", "image-png"] }
 tauri-plugin-log = "2"
 tokio = { version = "1.50.0", features = ["full"] }
 image = "0.25"
