@@ -29,7 +29,6 @@
 			"types": "./src/stores/editor-store.svelte.ts",
 			"default": "./src/stores/editor-store.svelte.ts"
 		},
-		"./components/_components/timeline/timeline-drag.svelte": "./src/components/_components/timeline/timeline-drag.svelte.ts",
 		"./lib/motion.svelte": "./src/lib/motion.svelte.ts",
 		"./lib/registry/registry.svelte": "./src/lib/registry/registry.svelte.ts",
 		"./lib/state-snapshot.svelte": "./src/lib/state-snapshot.svelte.ts",
