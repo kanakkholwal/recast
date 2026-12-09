@@ -179,8 +179,8 @@ jobs:
             rust_target: x86_64-pc-windows-msvc
             tauri_args: ""
     runs-on: ${{ matrix.platform.os }}
-    # The Windows leg measured ~50 min warm; this is headroom for a cold cache without letting a hung linker hold a runner for six hours.
-    timeout-minutes: 90
+    # Windows takes ~50 min warm and over 90 cold (the cache expires after 7 idle days); still caps a hung linker well short of six hours.
+    timeout-minutes: 120
     env:
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
@@ -301,6 +301,7 @@ jobs:
           RECAST_REQUIRE_GPU: "1"
         run: |
           # No pipefail: a hosted software GPU (WARP/lavapipe) can segfault this measurement mid-run or at teardown. It is non-gated, so tolerate the exit and gate on rows below.
+          set +o pipefail
           cargo test --manifest-path crates/Cargo.toml -p recast-export --release             --test perf_probe -- --ignored --nocapture | tee bench.txt
           {
             echo "### Engine benchmarks: ${{ matrix.platform.name }}"
