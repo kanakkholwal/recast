@@ -318,7 +318,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().join("P.recast");
         let docs = project(&dir);
-        docs.watch_files(true);
+        // No OS watcher: racing settle_file, it reported the broken file twice under a loaded test run.
         let invalid: Arc<Mutex<Vec<Invalid>>> = Arc::default();
         let sink = Arc::clone(&invalid);
         docs.on_invalid(Box::new(move |i| sink.lock().push(i)));

@@ -17,9 +17,14 @@
 
 set -euo pipefail
 
-sudo add-apt-repository -y ppa:pipewire-debian/pipewire-upstream
-sudo apt-get update
-sudo apt-get install -y \
+# Launchpad's API intermittently 504s; retry instead of failing the whole job.
+for attempt in 1 2 3 4 5; do
+  sudo add-apt-repository -y ppa:pipewire-debian/pipewire-upstream && break
+  [[ $attempt == 5 ]] && exit 1
+  sleep $((attempt * 10))
+done
+sudo apt-get -o Acquire::Retries=3 update
+sudo apt-get -o Acquire::Retries=3 install -y \
   libwebkit2gtk-4.1-dev \
   libayatana-appindicator3-dev \
   librsvg2-dev \
