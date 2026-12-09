@@ -14,17 +14,10 @@ import {
 	toggleExtension,
 } from "../../lib/extensions";
 import type { InstalledExtension } from "../../lib/wire-types";
-import type { EditorStore } from "../../stores/editor-store.svelte";
 import { extensionsStore } from "../../stores/extensions-store.svelte";
 import ExtensionDetailsDialog from "./ExtensionDetailsDialog.svelte";
 import { contribCount, countUpdates, updateAvailableFor } from "./extensions-panel.logic";
 import PanelSection from "./PanelSection.svelte";
-
-interface Props {
-	/** Kept for API parity with the other panels (unused today). */
-	store: EditorStore;
-}
-let { store: _store }: Props = $props();
 
 let urlInput = $state("");
 let installingUrl = $state(false);

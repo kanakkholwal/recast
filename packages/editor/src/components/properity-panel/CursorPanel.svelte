@@ -19,7 +19,7 @@ import { isCursorAnimTouched, svgSwatchUrl } from "./cursor-panel.logic";
 import EasingControl from "./EasingControl.svelte";
 import PanelSection from "./PanelSection.svelte";
 import PropRow from "./PropRow.svelte";
-import PropSelect from "./PropSelect.svelte";
+import { PropSelect } from "@recast/ui/prop-select";
 
 // Named so the swatch announces 'Amber', not a hex; deliberately vivid, since this ring must survive busy content.
 const highlightColors: { label: string; value: string }[] = [

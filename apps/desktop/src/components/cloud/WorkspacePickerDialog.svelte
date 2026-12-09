@@ -1,4 +1,5 @@
 <script lang="ts">
+import WorkspacePlanBadge from "$components/cloud/WorkspacePlanBadge.svelte";
 /**
  * Pick which workspace a recast uploads into, shown at share time when the
  * user belongs to more than one. Mirrors the web's per-upload `workspaceId`
@@ -12,7 +13,7 @@ import DialogShell from "@recast/editor/components/dialog/DialogShell.svelte";
 import { Check, Crown, Send, Users } from "@recast/icons";
 import { Button } from "@recast/ui/button";
 import { cn } from "@recast/ui/utils";
-import { planLabel, roleLabel } from "$components/settings/cloud-signin.logic";
+import { roleLabel } from "$components/settings/cloud-signin.logic";
 import type { CloudWorkspace } from "$lib/stores/cloudShare.svelte";
 
 let {
@@ -65,7 +66,6 @@ function confirm() {
 			{#each workspaces as ws (ws.id)}
 				{@const active = chosen === ws.id}
 				{@const isOwner = ws.role === "owner"}
-				{@const isPaid = ws.plan !== "free"}
 				<button
 					type="button"
 					role="radio"
@@ -90,17 +90,7 @@ function confirm() {
 					<span class="min-w-0 flex-1">
 						<span class="flex items-center gap-1.5">
 							<span class="truncate font-medium text-foreground">{ws.name}</span>
-							<span
-								class={cn(
-									"inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-px text-[9px] font-bold uppercase tracking-wide",
-									isPaid
-										? "bg-primary/10 text-primary ring-1 ring-inset ring-primary/30"
-										: "bg-muted text-muted-foreground ring-1 ring-inset ring-border/50",
-								)}
-							>
-								{#if isPaid}<Crown class="size-2" />{/if}
-								{planLabel(ws.plan)}
-							</span>
+							<WorkspacePlanBadge plan={ws.plan} />
 						</span>
 						<span class="flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
 							<span class="flex items-center gap-1">

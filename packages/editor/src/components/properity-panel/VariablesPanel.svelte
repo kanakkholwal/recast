@@ -5,10 +5,10 @@ import { Switch } from "@recast/ui/switch";
 import type { VarSpec } from "../../lib/editor/render-state";
 import type { EditorStore } from "../../stores/editor-store.svelte";
 import FontPicker from "./FontPicker.svelte";
-import NumberField from "./NumberField.svelte";
+import { NumberField } from "@recast/ui/number-field";
 import PanelSection from "./PanelSection.svelte";
 import PropRow from "./PropRow.svelte";
-import PropSelect from "./PropSelect.svelte";
+import { PropSelect } from "@recast/ui/prop-select";
 import {
 	decimalsFor,
 	groupVariables,

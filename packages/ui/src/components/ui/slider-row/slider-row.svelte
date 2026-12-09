@@ -12,6 +12,7 @@ export interface SliderRowProps {
 	onstart?: () => void;
 	onchange: (value: number) => void;
 	formatValue?: (value: number, unit: string) => string;
+	class?: string;
 }
 </script>
 
@@ -31,10 +32,11 @@ export interface SliderRowProps {
 		onstart,
 		onchange,
 		formatValue,
+		class: className,
 	}: SliderRowProps = $props();
 </script>
 
-<PropRow {label}>
+<PropRow {label} class={className}>
 	<SliderControl
 		dense
 		hideLabel

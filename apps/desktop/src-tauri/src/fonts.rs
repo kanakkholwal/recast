@@ -5,11 +5,16 @@ use std::path::{Path, PathBuf};
 
 use tauri::{AppHandle, Manager};
 
-use crate::commands::error::{AppError, AppResult};
+use crate::commands::error::AppError;
+use crate::commands::run_blocking;
 
 /// Ensure the woff2 for `family` at `weight` is cached under `app_data/fonts/`, downloading it from Google Fonts on first use. Returns the local file path.
 #[tauri::command]
-pub async fn ensure_google_font(app: AppHandle, family: String, weight: u32) -> AppResult<String> {
+pub async fn ensure_google_font(
+    app: AppHandle,
+    family: String,
+    weight: u32,
+) -> Result<String, AppError> {
     let dir = app
         .path()
         .app_data_dir()
@@ -121,7 +126,11 @@ pub(crate) async fn ensure_caption_font_dir(
 /// than a fontconfig directory. The engine's shaper cannot read woff2, which is
 /// what [`ensure_google_font`] caches for the DOM.
 #[tauri::command]
-pub async fn caption_font_file(app: AppHandle, family: String, weight: u32) -> AppResult<String> {
+pub async fn caption_font_file(
+    app: AppHandle,
+    family: String,
+    weight: u32,
+) -> Result<String, AppError> {
     ensure_caption_font_file(&app, &family, weight)
         .await
         .map(|p| p.to_string_lossy().to_string())
@@ -133,12 +142,14 @@ pub async fn caption_font_file(app: AppHandle, family: String, weight: u32) -> A
 /// never an installed one, so the native side looks it up and hands it over.
 /// `None` when nothing matches, which the caller answers by drawing it itself.
 #[tauri::command]
-pub async fn system_font_bytes(family: String, weight: u32) -> AppResult<Option<Vec<u8>>> {
-    tauri::async_runtime::spawn_blocking(move || {
-        recast_compositor::faces::installed_font_bytes(&family, weight as u16)
+pub async fn system_font_bytes(family: String, weight: u32) -> Result<Option<Vec<u8>>, AppError> {
+    run_blocking("system_font_bytes", move || {
+        Ok::<_, AppError>(recast_compositor::faces::installed_font_bytes(
+            &family,
+            weight as u16,
+        ))
     })
     .await
-    .map_err(|e| AppError::msg(format!("system_font_bytes join error: {e}")))
 }
 
 /// The TTF the engine shapes `stack` at `weight` with: an installed face first, else
@@ -192,7 +203,7 @@ pub async fn engine_font_bytes(
     app: AppHandle,
     stack: String,
     weight: u32,
-) -> AppResult<Option<Vec<u8>>> {
+) -> Result<Option<Vec<u8>>, AppError> {
     Ok(resolve_engine_font(&app, &stack, weight).await)
 }
 

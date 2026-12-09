@@ -8,6 +8,9 @@ use tauri::{AppHandle, Manager, State};
 
 use super::error::{AppError, AppResult};
 use super::ffmpeg::{encode_thumbnail_base64, make_thumbnail};
+use super::run_blocking;
+use crate::ffmpeg::EncoderAvailability;
+use crate::path_install::InstallStatus;
 use serde::Serialize;
 
 use super::types::{
@@ -168,7 +171,7 @@ pub fn seed_asset_scope(app: &AppHandle, config: &AppConfig) {
 
 /// A file the user chose in a picker becomes readable through `recast-asset://`. The path must already exist.
 #[tauri::command]
-pub fn grant_asset_path(path: String) -> AppResult<()> {
+pub fn grant_asset_path(path: String) -> Result<(), AppError> {
     let file = Path::new(&path);
     if !file.is_absolute() || !file.is_file() {
         return Err(AppError::from("Path is not a file"));
@@ -217,12 +220,16 @@ fn capture_thumbnail(target: capturekit::Target) -> Option<String> {
 }
 
 #[tauri::command]
-pub fn get_output_dir(state: State<'_, AppState>) -> AppResult<String> {
+pub fn get_output_dir(state: State<'_, AppState>) -> Result<String, AppError> {
     Ok(get_active_output_dir(&state).to_string_lossy().to_string())
 }
 
 #[tauri::command]
-pub fn set_output_dir(app: AppHandle, state: State<'_, AppState>, path: String) -> AppResult<()> {
+pub fn set_output_dir(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<(), AppError> {
     if !Path::new(&path).exists() {
         return Err(AppError::from("Directory does not exist"));
     }
@@ -237,12 +244,12 @@ pub fn set_output_dir(app: AppHandle, state: State<'_, AppState>, path: String) 
 }
 
 #[tauri::command]
-pub fn get_last_source(state: State<'_, AppState>) -> AppResult<Option<LastSource>> {
+pub fn get_last_source(state: State<'_, AppState>) -> Result<Option<LastSource>, AppError> {
     Ok(state.config.read().last_source.clone())
 }
 
 #[tauri::command]
-pub fn get_close_to_tray(state: State<'_, AppState>) -> AppResult<bool> {
+pub fn get_close_to_tray(state: State<'_, AppState>) -> Result<bool, AppError> {
     Ok(state.config.read().close_to_tray)
 }
 
@@ -251,7 +258,7 @@ pub fn set_close_to_tray(
     app: AppHandle,
     state: State<'_, AppState>,
     enabled: bool,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let snapshot = {
         let mut config = state.config.write();
         config.close_to_tray = enabled;
@@ -266,7 +273,7 @@ pub fn set_close_to_tray(
 /// it off stops future auto-installs; the user can still install manually
 /// via the Install button beside it.
 #[tauri::command]
-pub fn get_cli_auto_install(state: State<'_, AppState>) -> AppResult<bool> {
+pub fn get_cli_auto_install(state: State<'_, AppState>) -> Result<bool, AppError> {
     Ok(state.config.read().cli_auto_install)
 }
 
@@ -275,7 +282,7 @@ pub fn set_cli_auto_install(
     app: AppHandle,
     state: State<'_, AppState>,
     enabled: bool,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let snapshot = {
         let mut config = state.config.write();
         config.cli_auto_install = enabled;
@@ -286,7 +293,7 @@ pub fn set_cli_auto_install(
 }
 
 #[tauri::command]
-pub fn get_window_transparency(state: State<'_, AppState>) -> AppResult<bool> {
+pub fn get_window_transparency(state: State<'_, AppState>) -> Result<bool, AppError> {
     Ok(state.config.read().window_transparency)
 }
 
@@ -295,7 +302,7 @@ pub fn set_window_transparency(
     app: AppHandle,
     state: State<'_, AppState>,
     enabled: bool,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let snapshot = {
         let mut config = state.config.write();
         config.window_transparency = enabled;
@@ -309,12 +316,12 @@ pub fn set_window_transparency(
 /// reports whether this machine could honour it, so the UI can disable the
 /// toggle rather than offering a switch that silently does nothing.
 #[tauri::command]
-pub fn get_native_encoder(state: State<'_, AppState>) -> AppResult<bool> {
+pub fn get_native_encoder(state: State<'_, AppState>) -> Result<bool, AppError> {
     Ok(state.config.read().native_encoder)
 }
 
 #[tauri::command]
-pub fn get_agent_live_apply(state: State<'_, AppState>) -> AppResult<bool> {
+pub fn get_agent_live_apply(state: State<'_, AppState>) -> Result<bool, AppError> {
     Ok(state.config.read().agent_live_apply)
 }
 
@@ -323,7 +330,7 @@ pub fn set_agent_live_apply(
     app: AppHandle,
     state: State<'_, AppState>,
     enabled: bool,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let snapshot = {
         let mut config = state.config.write();
         config.agent_live_apply = enabled;
@@ -338,7 +345,7 @@ pub fn set_native_encoder(
     app: AppHandle,
     state: State<'_, AppState>,
     enabled: bool,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let snapshot = {
         let mut config = state.config.write();
         config.native_encoder = enabled;
@@ -352,18 +359,11 @@ pub fn set_native_encoder(
 /// Foundation H.264 encoder; anywhere else the answer is a flat no.
 #[tauri::command]
 pub fn native_encoder_available() -> bool {
-    #[cfg(windows)]
-    {
-        crate::encoder::native::available()
-    }
-    #[cfg(not(windows))]
-    {
-        false
-    }
+    crate::platform::native_encoder_available()
 }
 
 #[tauri::command]
-pub fn get_hide_panel_from_capture(state: State<'_, AppState>) -> AppResult<bool> {
+pub fn get_hide_panel_from_capture(state: State<'_, AppState>) -> Result<bool, AppError> {
     Ok(state.config.read().hide_panel_from_capture)
 }
 
@@ -374,7 +374,7 @@ pub async fn set_hide_panel_from_capture(
     app: AppHandle,
     state: State<'_, AppState>,
     enabled: bool,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let snapshot = {
         let mut config = state.config.write();
         config.hide_panel_from_capture = enabled;
@@ -401,7 +401,7 @@ pub fn set_telemetry_consent(
     product: bool,
     errors: bool,
     install_id: Option<String>,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let snapshot = {
         let mut config = state.config.write();
         config.telemetry_product = product;
@@ -422,7 +422,7 @@ pub fn set_last_source(
     app: AppHandle,
     state: State<'_, AppState>,
     source: LastSource,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let snapshot = {
         let mut config = state.config.write();
         config.last_source = Some(source);
@@ -446,7 +446,7 @@ pub(crate) fn apply_log_level(diagnostic: bool) {
 }
 
 #[tauri::command]
-pub fn get_diagnostic_logging(state: State<'_, AppState>) -> AppResult<bool> {
+pub fn get_diagnostic_logging(state: State<'_, AppState>) -> Result<bool, AppError> {
     Ok(state.config.read().diagnostic_logging)
 }
 
@@ -458,7 +458,7 @@ pub fn set_diagnostic_logging(
     app: AppHandle,
     state: State<'_, AppState>,
     enabled: bool,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let snapshot = {
         let mut config = state.config.write();
         config.diagnostic_logging = enabled;
@@ -478,7 +478,7 @@ pub fn set_diagnostic_logging(
 /// attach it to a support request. Same dir `tauri_plugin_log` writes to
 /// (`app_log_dir`); created if a session hasn't written there yet.
 #[tauri::command]
-pub fn open_log_dir(app: AppHandle) -> AppResult<String> {
+pub fn open_log_dir(app: AppHandle) -> Result<String, AppError> {
     use tauri::Manager;
     use tauri_plugin_opener::OpenerExt;
 
@@ -496,8 +496,8 @@ pub fn open_log_dir(app: AppHandle) -> AppResult<String> {
 
 // Enumeration and thumbnails hit the compositor; a sync command would freeze the GTK main thread.
 #[tauri::command]
-pub async fn get_displays() -> AppResult<Vec<DisplayInfo>> {
-    tauri::async_runtime::spawn_blocking(|| -> AppResult<Vec<DisplayInfo>> {
+pub async fn get_displays() -> Result<Vec<DisplayInfo>, AppError> {
+    run_blocking("get_displays", || -> AppResult<Vec<DisplayInfo>> {
         let displays = capturekit::displays().map_err(|e| e.to_string())?;
         Ok(displays
             .into_iter()
@@ -516,12 +516,11 @@ pub async fn get_displays() -> AppResult<Vec<DisplayInfo>> {
             .collect())
     })
     .await
-    .map_err(|e| AppError::msg(format!("get_displays join error: {e}")))?
 }
 
 #[tauri::command]
-pub async fn get_windows() -> AppResult<Vec<WindowInfo>> {
-    tauri::async_runtime::spawn_blocking(|| -> AppResult<Vec<WindowInfo>> {
+pub async fn get_windows() -> Result<Vec<WindowInfo>, AppError> {
+    run_blocking("get_windows", || -> AppResult<Vec<WindowInfo>> {
         let windows = capturekit::windows().map_err(|e| e.to_string())?;
         Ok(windows
             .into_iter()
@@ -541,7 +540,6 @@ pub async fn get_windows() -> AppResult<Vec<WindowInfo>> {
             .collect())
     })
     .await
-    .map_err(|e| AppError::msg(format!("get_windows join error: {e}")))?
 }
 
 #[derive(Serialize, Clone)]
@@ -552,14 +550,10 @@ pub struct AudioDeviceInfo {
     pub is_default: bool,
 }
 
-/// Lists audio input devices; async plus `spawn_blocking` because enumeration blocks on `pactl`, an FFmpeg spawn, or the WASAPI COM walk.
-/// Tauri runs sync commands on the main thread, which also renders the WebView on macOS and Linux, so a slow audio subsystem would freeze the UI.
+/// Lists audio input devices. Blocking: enumeration waits on `pactl`, an FFmpeg spawn, or the WASAPI COM walk.
 #[tauri::command]
-pub async fn get_audio_devices() -> AppResult<Vec<AudioDeviceInfo>> {
-    tauri::async_runtime::spawn_blocking(get_audio_devices_blocking)
-        .await
-        .map_err(|e| AppError::msg(format!("get_audio_devices join error: {e}")))?
-        .map_err(Into::into)
+pub async fn get_audio_devices() -> Result<Vec<AudioDeviceInfo>, AppError> {
+    run_blocking("get_audio_devices", get_audio_devices_blocking).await
 }
 
 /// Every microphone capturekit can name, plus the default row.
@@ -601,7 +595,7 @@ fn microphones(devices: &[capturekit::AudioDevice]) -> Vec<AudioDeviceInfo> {
 /// Hide a window from screen capture, so the floating camera preview stops appearing inside the recording.
 /// Windows and macOS only (tao gates it); async because `set_content_protected` round-trips to the event loop and would deadlock the macOS main thread.
 #[tauri::command]
-pub async fn exclude_window_from_capture(app: AppHandle, label: String) -> AppResult<()> {
+pub async fn exclude_window_from_capture(app: AppHandle, label: String) -> Result<(), AppError> {
     let window = app
         .get_webview_window(&label)
         .ok_or_else(|| AppError::msg(format!("window '{label}' not found")))?;
@@ -623,7 +617,7 @@ pub fn set_window_aspect_ratio(
     max_screen_fraction: f64,
     min_width_px: f64,
     chrome_px: f64,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let window = app
         .get_webview_window(&label)
         .ok_or_else(|| AppError::msg(format!("window '{label}' not found")))?;
@@ -656,12 +650,9 @@ pub fn set_window_aspect_ratio(
 
 /// List available camera/video capture devices.
 #[tauri::command]
-pub async fn get_camera_devices() -> AppResult<Vec<CameraDeviceInfo>> {
+pub async fn get_camera_devices() -> Result<Vec<CameraDeviceInfo>, AppError> {
     // Enumeration opens every device node, which a slow webcam stalls for ages.
-    tauri::async_runtime::spawn_blocking(get_camera_devices_blocking)
-        .await
-        .map_err(|e| AppError::msg(format!("get_camera_devices join error: {e}")))?
-        .map_err(Into::into)
+    run_blocking("get_camera_devices", get_camera_devices_blocking).await
 }
 
 fn get_camera_devices_blocking() -> Result<Vec<CameraDeviceInfo>, String> {
@@ -681,7 +672,7 @@ fn get_camera_devices_blocking() -> Result<Vec<CameraDeviceInfo>, String> {
 }
 
 #[tauri::command]
-pub async fn validate_camera_source(device_id: String) -> AppResult<CameraValidationResult> {
+pub async fn validate_camera_source(device_id: String) -> Result<CameraValidationResult, AppError> {
     tauri::async_runtime::spawn_blocking(move || -> Result<CameraValidationResult, String> {
         let devices = get_camera_devices_blocking()?;
         let probed_at_unix_ms = SystemTime::now()
@@ -700,11 +691,8 @@ pub async fn validate_camera_source(device_id: String) -> AppResult<CameraValida
         };
 
         // The deep liveliness probe is Windows-only; AVFoundation and V4L2 have no cheap 'open and grab one frame' equivalent.
-        #[cfg(windows)]
         let (status, status_message) = probe_camera_device_health(&device.id)
             .unwrap_or_else(|| (device.status.clone(), device.status_message.clone()));
-        #[cfg(not(windows))]
-        let (status, status_message) = (device.status.clone(), device.status_message.clone());
 
         Ok(CameraValidationResult {
             id: device.id,
@@ -739,52 +727,59 @@ fn classify_camera_name(name: &str) -> (String, Option<String>) {
     ("ready".into(), None)
 }
 
-#[cfg(windows)]
 fn probe_camera_device_health(device_id: &str) -> Option<(String, Option<String>)> {
-    let input = if device_id.starts_with("video=") {
-        device_id.to_string()
-    } else {
-        format!("video={device_id}")
-    };
-
-    let mut command = Command::new(crate::ffmpeg::ffmpeg_path());
-    command.args([
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-f",
-        "dshow",
-        "-i",
-        &input,
-        "-frames:v",
-        "1",
-        "-f",
-        "null",
-        "-",
-    ]);
-    crate::ffmpeg::configure_silent_command(&mut command);
-    let output = command.output().ok()?;
-    let stderr = String::from_utf8_lossy(&output.stderr).to_ascii_lowercase();
-
-    if output.status.success() {
-        return Some(("ready".into(), None));
-    }
-    if stderr.contains("device not found")
-        || stderr.contains("could not find")
-        || stderr.contains("no such file")
+    #[cfg(not(windows))]
     {
-        return Some(("error".into(), Some("Camera device was not found.".into())));
+        let _ = device_id;
+        None
     }
-    if stderr.contains("busy") || stderr.contains("already in use") {
-        return Some((
+    #[cfg(windows)]
+    {
+        let input = if device_id.starts_with("video=") {
+            device_id.to_string()
+        } else {
+            format!("video={device_id}")
+        };
+
+        let mut command = Command::new(crate::ffmpeg::ffmpeg_path());
+        command.args([
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-f",
+            "dshow",
+            "-i",
+            &input,
+            "-frames:v",
+            "1",
+            "-f",
+            "null",
+            "-",
+        ]);
+        crate::ffmpeg::configure_silent_command(&mut command);
+        let output = command.output().ok()?;
+        let stderr = String::from_utf8_lossy(&output.stderr).to_ascii_lowercase();
+
+        if output.status.success() {
+            return Some(("ready".into(), None));
+        }
+        if stderr.contains("device not found")
+            || stderr.contains("could not find")
+            || stderr.contains("no such file")
+        {
+            return Some(("error".into(), Some("Camera device was not found.".into())));
+        }
+        if stderr.contains("busy") || stderr.contains("already in use") {
+            return Some((
+                "warning".into(),
+                Some("Camera appears to be busy or unavailable for capture.".into()),
+            ));
+        }
+        Some((
             "warning".into(),
-            Some("Camera appears to be busy or unavailable for capture.".into()),
-        ));
+            Some("Camera probe failed. Preview validation will confirm liveliness.".into()),
+        ))
     }
-    Some((
-        "warning".into(),
-        Some("Camera probe failed. Preview validation will confirm liveliness.".into()),
-    ))
 }
 
 #[cfg(test)]
@@ -916,70 +911,19 @@ mod tests {
     }
 }
 
-// Async plus spawn_blocking: the Linux path blocks on a D-Bus round-trip, and sync commands run on the UI thread.
+// Blocking: the Linux path waits on a D-Bus round-trip.
 #[tauri::command]
-pub async fn open_file_location(path: String) -> AppResult<()> {
-    tauri::async_runtime::spawn_blocking(move || open_file_location_blocking(path))
-        .await
-        .map_err(|e| AppError::msg(format!("open_file_location join error: {e}")))?
-        .map_err(Into::into)
-}
-
-fn open_file_location_blocking(path: String) -> Result<(), String> {
-    #[cfg(target_os = "windows")]
-    {
-        Command::new("explorer")
-            .args(["/select,", &path])
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(target_os = "macos")]
-    {
-        // `open -R` is Finder's equivalent of explorer select; a detached spawn, since we never wait on Finder.
-        Command::new("open")
-            .args(["-R", &path])
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    #[cfg(target_os = "linux")]
-    {
-        // No portable reveal: try D-Bus FileManager1 via `gdbus`, then fall back to `xdg-open` on the parent; both best-effort.
-        let p = std::path::Path::new(&path);
-        let uri = format!("file://{}", p.display());
-        let reveal = Command::new("gdbus")
-            .args([
-                "call",
-                "--session",
-                "--dest",
-                "org.freedesktop.FileManager1",
-                "--object-path",
-                "/org/freedesktop/FileManager1",
-                "--method",
-                "org.freedesktop.FileManager1.ShowItems",
-                &format!("[\"{uri}\"]"),
-                "",
-            ])
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .stdin(std::process::Stdio::null())
-            .status();
-        let revealed = matches!(reveal, Ok(s) if s.success());
-        if !revealed {
-            // Couldn't reveal — open the containing folder.
-            let parent = p.parent().unwrap_or_else(|| std::path::Path::new("."));
-            let _ = Command::new("xdg-open")
-                .arg(parent)
-                .spawn()
-                .map_err(|e| e.to_string())?;
-        }
-    }
-    Ok(())
+pub async fn open_file_location(path: String) -> Result<(), AppError> {
+    run_blocking("open_file_location", move || {
+        crate::platform::reveal_in_file_manager(Path::new(&path))
+    })
+    .await
 }
 
 /// Move a file, or a v3 project directory, to the OS recycle bin / trash. Any other directory is refused.
 /// `trash::delete` is a COM shell round-trip on Windows and a Finder/DBus one elsewhere, so it must not run on the main thread (macOS WKWebView freeze).
 #[tauri::command]
-pub async fn delete_file(path: String) -> AppResult<()> {
+pub async fn delete_file(path: String) -> Result<(), AppError> {
     tokio::task::spawn_blocking(move || {
         let target = std::path::Path::new(&path);
         if !target.exists() {
@@ -1012,7 +956,7 @@ fn release_project(path: &std::path::Path) -> AppResult<()> {
 /// Renames a file in place, keeping the original extension when `new_name` has none, and returns the new absolute path.
 /// Rejects an empty name, path separators or illegal characters, a missing source, and an existing target: it never overwrites.
 #[tauri::command]
-pub fn rename_file(path: String, new_name: String) -> AppResult<String> {
+pub fn rename_file(path: String, new_name: String) -> Result<String, AppError> {
     let src = std::path::PathBuf::from(&path);
     if !src.exists() {
         return Err(AppError::from("File not found"));
@@ -1066,18 +1010,20 @@ pub fn rename_file(path: String, new_name: String) -> AppResult<String> {
 }
 
 /// Probes which encoders actually initialize here with a real 1-frame encode, driving the Settings hardware-acceleration matrix.
-/// Async plus `spawn_blocking`: each hardware probe spawns FFmpeg and can take hundreds of ms cold, which would freeze the GTK main thread.
+/// Blocking: each hardware probe spawns FFmpeg and can take hundreds of ms cold.
 #[tauri::command]
-pub async fn probe_video_encoders() -> AppResult<Vec<crate::ffmpeg::EncoderAvailability>> {
-    tauri::async_runtime::spawn_blocking(crate::ffmpeg::probe_recordable_encoders)
-        .await
-        .map_err(|e| AppError::msg(format!("probe_video_encoders join error: {e}")))
+pub async fn probe_video_encoders() -> Result<Vec<EncoderAvailability>, AppError> {
+    run_blocking("probe_video_encoders", || {
+        Ok::<_, AppError>(crate::ffmpeg::probe_recordable_encoders())
+    })
+    .await
 }
 
 /// Why a capability is not usable: the distinction the UI needs between "not supported on this OS" and "not available yet".
 /// `supported` stays the plain boolean the Settings matrix keys off, and this refines only its `false` case.
 #[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
+// camelCase == lowercase for these one-word variants; tauri-typegen only understands camelCase.
+#[serde(rename_all = "camelCase")]
 pub enum CapabilityStatus {
     /// Works on this device right now.
     Supported,
@@ -1334,38 +1280,33 @@ fn build_capture_capabilities() -> CaptureCapabilities {
     }
 }
 
-/// Report which capture inputs this device's native APIs support. Drives the
-/// Settings → "Capture support" panel. async + spawn_blocking because on macOS
-/// the first call may spawn the FFmpeg AVFoundation device listing — keeping it
-/// off the UI thread matches the other probe commands.
+/// Which capture inputs this device's native APIs support, for Settings → "Capture support".
+/// Blocking: on macOS the first call may spawn the FFmpeg AVFoundation device listing.
 #[tauri::command]
-pub async fn capture_capabilities() -> AppResult<CaptureCapabilities> {
-    tauri::async_runtime::spawn_blocking(build_capture_capabilities)
-        .await
-        .map_err(|e| AppError::msg(format!("capture_capabilities join error: {e}")))
+pub async fn capture_capabilities() -> Result<CaptureCapabilities, AppError> {
+    run_blocking("capture_capabilities", || {
+        Ok::<_, AppError>(build_capture_capabilities())
+    })
+    .await
 }
 
 /// Whether `recast` currently resolves as a bare terminal command.
 #[tauri::command]
-pub fn cli_install_status() -> crate::path_install::InstallStatus {
+pub fn cli_install_status() -> InstallStatus {
     crate::path_install::status()
 }
 
 /// Puts `recast` on the user's PATH, the in-app "Install command line tool".
-/// Async plus `spawn_blocking`: it copies tens of MB of release binary and edits the registry or shell rc, and a sync command would freeze the macOS WKWebView.
+/// Blocking: it copies tens of MB of release binary and edits the registry or shell rc.
 #[tauri::command]
-pub async fn install_cli() -> AppResult<String> {
-    tokio::task::spawn_blocking(|| crate::path_install::install().map_err(AppError::msg))
-        .await
-        .map_err(|e| AppError::msg(format!("install task panicked: {e}")))?
+pub async fn install_cli() -> Result<String, AppError> {
+    run_blocking("install", crate::path_install::install).await
 }
 
 /// Remove `recast` from the user's PATH.
 #[tauri::command]
-pub async fn uninstall_cli() -> AppResult<String> {
-    tokio::task::spawn_blocking(|| crate::path_install::uninstall().map_err(AppError::msg))
-        .await
-        .map_err(|e| AppError::msg(format!("uninstall task panicked: {e}")))?
+pub async fn uninstall_cli() -> Result<String, AppError> {
+    run_blocking("uninstall", crate::path_install::uninstall).await
 }
 
 #[derive(Debug, Serialize)]
@@ -1382,7 +1323,7 @@ pub struct FfmpegDiagnostics {
 /// encoders the export pipeline depends on are actually available. Surfaced
 /// to the UI so users can include this in bug reports without needing a CLI.
 #[tauri::command]
-pub async fn diagnose_ffmpeg() -> AppResult<FfmpegDiagnostics> {
+pub async fn diagnose_ffmpeg() -> Result<FfmpegDiagnostics, AppError> {
     tauri::async_runtime::spawn_blocking(|| {
         let ffmpeg = crate::ffmpeg::ffmpeg_path().clone();
         let ffprobe = crate::ffmpeg::ffprobe_path().clone();
@@ -1454,4 +1395,31 @@ pub async fn diagnose_ffmpeg() -> AppResult<FfmpegDiagnostics> {
     })
     .await
     .map_err(|e| AppError::msg(format!("diagnose_ffmpeg join error: {e}")))?
+}
+
+#[cfg(test)]
+mod wire_case_tests {
+    use crate::agent::check::Severity;
+    use crate::commands::types::EditorWriterKind;
+    use crate::project::Format;
+
+    use super::CapabilityStatus;
+
+    fn wire<T: serde::Serialize>(value: T) -> String {
+        serde_json::to_string(&value).unwrap()
+    }
+
+    /// These enums were `lowercase`; `camelCase` must keep every variant's wire string identical.
+    #[test]
+    fn one_word_enum_variants_serialize_lowercase() {
+        assert_eq!(wire(CapabilityStatus::Supported), "\"supported\"");
+        assert_eq!(wire(CapabilityStatus::Unsupported), "\"unsupported\"");
+        assert_eq!(wire(CapabilityStatus::Planned), "\"planned\"");
+        assert_eq!(wire(EditorWriterKind::Ui), "\"ui\"");
+        assert_eq!(wire(EditorWriterKind::Agent), "\"agent\"");
+        assert_eq!(wire(Format::V3), "\"v3\"");
+        assert_eq!(wire(Severity::Error), "\"error\"");
+        assert_eq!(wire(Severity::Warning), "\"warning\"");
+        assert_eq!(wire(Severity::Info), "\"info\"");
+    }
 }

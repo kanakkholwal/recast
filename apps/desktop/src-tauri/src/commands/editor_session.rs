@@ -8,7 +8,7 @@ use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use super::error::AppResult;
+use super::error::AppError;
 use super::system::write_atomic;
 use super::types::{AppState, EditorSession, EditorWriterKind};
 
@@ -36,42 +36,6 @@ pub(crate) fn now_ms() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
-}
-
-#[cfg(unix)]
-fn is_pid_alive(pid: u32) -> bool {
-    // SAFETY: zero is a well-defined "send no signal" probe.
-    let res = unsafe { libc::kill(pid as i32, 0) };
-    if res == 0 {
-        true
-    } else {
-        let err = std::io::Error::last_os_error();
-        // EPERM = exists but not ours. Either way, alive.
-        err.raw_os_error() == Some(libc::EPERM)
-    }
-}
-
-#[cfg(windows)]
-fn is_pid_alive(pid: u32) -> bool {
-    use windows::Win32::Foundation::CloseHandle;
-    use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
-
-    unsafe {
-        let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
-            return false;
-        };
-        // The handle is proof of existence: opening one at all means the kernel still has the PID, so close it immediately.
-        if handle.is_invalid() {
-            return false;
-        }
-        let _ = CloseHandle(handle);
-        true
-    }
-}
-
-#[cfg(not(any(unix, windows)))]
-fn is_pid_alive(_pid: u32) -> bool {
-    true
 }
 
 /// Production wrapper: forwards to `try_acquire_write_lock` against
@@ -251,7 +215,7 @@ pub(crate) fn load_on_startup(state: &AppState, app: &AppHandle) -> bool {
         let _ = std::fs::remove_file(&path);
         return false;
     };
-    if !is_pid_alive(persisted.holder_pid) {
+    if !crate::platform::is_pid_alive(persisted.holder_pid) {
         log::info!(
             "editor session: holder pid {} no longer alive; clearing stale lock",
             persisted.holder_pid
@@ -281,7 +245,7 @@ pub(crate) fn commit(state: &AppState, app: &AppHandle) {
 }
 
 #[tauri::command]
-pub async fn get_editor_session(state: State<'_, AppState>) -> AppResult<EditorSession> {
+pub async fn get_editor_session(state: State<'_, AppState>) -> Result<EditorSession, AppError> {
     Ok(snapshot(&state))
 }
 
@@ -293,7 +257,7 @@ pub async fn acquire_editor_write(
     state: State<'_, AppState>,
     project_path: String,
     writer_id: String,
-) -> AppResult<EditorSession> {
+) -> Result<EditorSession, AppError> {
     try_acquire_write(
         &state,
         PathBuf::from(project_path),
@@ -311,7 +275,7 @@ pub async fn release_editor_write(
     app: AppHandle,
     state: State<'_, AppState>,
     writer_id: String,
-) -> AppResult<bool> {
+) -> Result<bool, AppError> {
     let released = release_if_owner(&state, &writer_id);
     if released {
         commit(&state, &app);
@@ -325,7 +289,7 @@ pub async fn release_editor_write(
 pub async fn force_release_editor_write(
     app: AppHandle,
     state: State<'_, AppState>,
-) -> AppResult<Option<EditorWriterKind>> {
+) -> Result<Option<EditorWriterKind>, AppError> {
     let prior = force_release(&state);
     commit(&state, &app);
     Ok(prior)

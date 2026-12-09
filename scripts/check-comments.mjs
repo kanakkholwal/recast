@@ -3,6 +3,9 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const EXTS = /\.(ts|tsx|js|mjs|cjs|svelte|css|rs)$/;
+// Tool output (tauri-typegen), regenerated on every desktop build; its headers are not ours to trim.
+const GENERATED = /^apps\/desktop\/bindings\//;
+const checked = (f) => EXTS.test(f) && !GENERATED.test(f);
 
 /** Tool directives are instructions, not prose, and may sit in a run. */
 const DIRECTIVE =
@@ -29,14 +32,12 @@ function mergeBase(ref) {
 
 function targetFiles(from) {
 	if (from === STAGED)
-		return git(["diff", "--cached", "--name-only", "--diff-filter=ACMR"]).filter((f) =>
-			EXTS.test(f),
-		);
-	if (!from) return git(["ls-files"]).filter((f) => EXTS.test(f));
+		return git(["diff", "--cached", "--name-only", "--diff-filter=ACMR"]).filter(checked);
+	if (!from) return git(["ls-files"]).filter(checked);
 	const changed = git(["diff", "--name-only", "--diff-filter=ACMR", from, "--"]);
 	// A brand-new file is absent from `git diff`, so it would ship unchecked.
 	const untracked = git(["ls-files", "--others", "--exclude-standard"]);
-	return [...new Set([...changed, ...untracked])].filter((f) => EXTS.test(f));
+	return [...new Set([...changed, ...untracked])].filter(checked);
 }
 
 /** Line numbers this change added or rewrote, so untouched prose is not our problem. */

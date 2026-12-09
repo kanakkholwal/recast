@@ -94,11 +94,7 @@ export function isShareSupported(): boolean {
 	return true;
 }
 
-export function isFileShareSupported(): boolean {
-	return true;
-}
-
-export async function shareLink(payload: ShareTextPayload): Promise<ShareResult> {
+async function shareLink(payload: ShareTextPayload): Promise<ShareResult> {
 	// `shareText` takes a single string, so compose title/text/url into one.
 	const parts = [payload.title, payload.text, payload.url].filter(
 		(s): s is string => typeof s === "string" && s.length > 0,
@@ -120,7 +116,7 @@ export async function shareLink(payload: ShareTextPayload): Promise<ShareResult>
 	}
 }
 
-export async function shareFile(payload: ShareFilePayload): Promise<ShareResult> {
+async function shareFile(payload: ShareFilePayload): Promise<ShareResult> {
 	const fileName = payload.fileName ?? deriveFileName(payload.path);
 	const mimeType = payload.mimeType ?? deriveMimeType(fileName);
 	const uri = toFileUri(payload.path);

@@ -38,7 +38,7 @@ import FontPicker from "./FontPicker.svelte";
 import { isOutsideClip, regionMaxRamp, retimeEnd, retimeStart } from "./focus-panel.logic";
 import PanelSection from "./PanelSection.svelte";
 import PropRow from "./PropRow.svelte";
-import PropSelect from "./PropSelect.svelte";
+import { PropSelect } from "@recast/ui/prop-select";
 import SliderRow from "./SliderRow.svelte";
 import TitlePresetTiles from "./TitlePresetTiles.svelte";
 

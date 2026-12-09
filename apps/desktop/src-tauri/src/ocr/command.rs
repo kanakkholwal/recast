@@ -8,7 +8,7 @@ use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri::AppHandle;
 
-use crate::commands::error::AppResult;
+use crate::commands::error::AppError;
 
 use super::frames::{probe_dims, sample_frames, SampleOpts};
 use super::models;
@@ -214,7 +214,7 @@ pub async fn read_video_text(
     previews: bool,
     include_ranges: Vec<[f64; 2]>,
     on_phase: Channel<OcrProgress>,
-) -> AppResult<VideoTextTimeline> {
+) -> Result<VideoTextTimeline, AppError> {
     let ranges = include_ranges.into_iter().map(|r| (r[0], r[1])).collect();
     let timeline = run(&app, &video_path, previews, ranges, move |p| {
         let _ = on_phase.send(p);
@@ -226,7 +226,7 @@ pub async fn read_video_text(
 /// Writes an already-serialized read to a caller-chosen `dest_path`; the caller owns the format, since the timeline is a plain frontend object that serializes there.
 /// This command owns only the disk write, so it needs no `ocr` feature.
 #[tauri::command]
-pub async fn export_screen_text(body: String, dest_path: String) -> AppResult<()> {
+pub async fn export_screen_text(body: String, dest_path: String) -> Result<(), AppError> {
     tokio::fs::write(&dest_path, body)
         .await
         .map_err(|e| crate::commands::error::AppError::msg(format!("write screen text: {e}")))

@@ -9,12 +9,11 @@
  */
 
 import DialogShell from "@recast/editor/components/dialog/DialogShell.svelte";
-import { formatSize } from "@recast/editor/lib/format/files";
-import { etaLabel } from "@recast/editor/lib/format/time";
 import { AlertTriangle, Check, Minus } from "@recast/icons";
 import { Button } from "@recast/ui/button";
 import Logo from "$components/logo.svelte";
 import UploadProgress from "$components/recast/UploadProgress.svelte";
+import { uploadPercent, uploadTransferLabel } from "$lib/cloud/upload-progress";
 import { cloudShare } from "$lib/stores/cloudShare.svelte";
 import CloudShareSettings from "./CloudShareSettings.svelte";
 
@@ -39,21 +38,8 @@ function onRetry() {
 	cloudShare.retry(path);
 }
 const phase = $derived(upload?.phase ?? "preparing");
-const pct = $derived(
-	upload && upload.totalBytes > 0
-		? Math.min(100, Math.round((upload.bytesSent / upload.totalBytes) * 100))
-		: null,
-);
-// Byte and ETA readout, so a multi-minute upload feels in-control rather than stalled.
-const transferLabel = $derived.by(() => {
-	if (!upload || upload.totalBytes <= 0) return null;
-	const size = `${formatSize(upload.bytesSent)} of ${formatSize(upload.totalBytes)}`;
-	const eta =
-		upload.bytesPerSec && upload.bytesPerSec > 0
-			? etaLabel((upload.totalBytes - upload.bytesSent) / upload.bytesPerSec)
-			: null;
-	return eta ? `${size} · ${eta}` : size;
-});
+const pct = $derived(uploadPercent(upload));
+const transferLabel = $derived(uploadTransferLabel(upload));
 
 const phaseLabel = $derived(
 	status === "error"

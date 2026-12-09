@@ -18,14 +18,12 @@ import { buildAnnotationSnapAnchors } from "./annotation-snap.logic";
 interface Props {
 	store: EditorStore;
 	videoEl: HTMLVideoElement | null;
-	/** The container that wraps the WebGL preview canvas, which we stretch to fit. */
-	targetEl: HTMLElement | null;
 	/** Original-time position of the frame the compositor drew. See the same prop
 	 *  on AnnotationOverlay: the `<video>` element is not that clock. */
 	previewTime?: number;
 }
 
-let { store, videoEl, targetEl, previewTime }: Props = $props();
+let { store, videoEl, previewTime }: Props = $props();
 
 // Register the Google fonts text annotations use, so they render in preview and before export rasterizes.
 $effect(() => {
@@ -112,7 +110,7 @@ function measureLayer() {
 	layerSize = { w: r.width, h: r.height };
 }
 
-// An effect, not onMount: `targetEl` is still null at this child's mount, so the old observer never attached and text drifted on resize.
+// An effect, not onMount: `layerEl` binds after mount, so an onMount observer never attached and text drifted on resize.
 $effect(() => {
 	const el = layerEl;
 	if (!el) return;

@@ -9,7 +9,7 @@
  * never collide with built-ins and degrade gracefully when the pack is removed.
  */
 
-import type { CaptionAnimation } from "@recast/captions";
+import type { CaptionStyle } from "@recast/captions";
 import type { Easing } from "../easing/cubic-bezier";
 
 export type AssetKind =
@@ -71,40 +71,8 @@ export interface SmoothingValue {
 	snapToClicks: boolean;
 	snapWindowMs: number;
 }
-/** A caption look: the visual half of `CaptionStyle` (everything except
- *  `enabled`). Applied wholesale to the editor's caption style; built-ins ship
- *  a few themes and extension packs can contribute more. Kept structurally in
- *  sync with `CaptionStyle` in the editor store (this module can't import the
- *  store without a cycle). */
-export interface CaptionPresetValue {
-	fontFamily: string;
-	fontWeight: number;
-	fontSizePct: number;
-	position: "top" | "center" | "bottom";
-	align: "left" | "center" | "right";
-	offsetPct: number;
-	color: string;
-	uppercase: boolean;
-	letterSpacing: number;
-	/** Unspoken-word colour for progressive highlight. */
-	mutedColor: string;
-	background: "none" | "soft" | "box";
-	backgroundColor: string;
-	backgroundOpacity: number;
-	/** Pill padding / radius / line height, in em of the caption font size
-	 *  (radius clamps to a stadium at render). */
-	boxPaddingXEm: number;
-	boxPaddingYEm: number;
-	boxRadiusEm: number;
-	lineHeight: number;
-	outlineWidth: number;
-	outlineColor: string;
-	maxLines: number;
-	/** Greedy line-break width, in characters. */
-	maxCharsPerLine: number;
-	/** Word-by-word animation. Absent = static. */
-	animation?: CaptionAnimation;
-}
+/** A caption look: everything in `CaptionStyle` but `enabled`. Applied wholesale; extension packs can add more. */
+export type CaptionPresetValue = Omit<CaptionStyle, "enabled">;
 
 export type RegistryValueFor<K extends AssetKind> = K extends "cursor"
 	? CursorValue

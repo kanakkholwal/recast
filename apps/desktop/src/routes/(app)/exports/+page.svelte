@@ -9,9 +9,7 @@ import {
 	FolderOpen,
 	Link2,
 	ListChecks,
-	MoreHorizontal,
 	Pencil,
-	RefreshCw,
 	SlidersHorizontal,
 	Trash2,
 	Unlink2,
@@ -19,7 +17,6 @@ import {
 import { Button } from "@recast/ui/button";
 import * as DropdownMenu from "@recast/ui/dropdown-menu";
 import { toast } from "@recast/ui/sonner";
-import { cn } from "@recast/ui/utils";
 import { platform } from "@tauri-apps/plugin-os";
 import { onMount } from "svelte";
 import { goto } from "$app/navigation";
@@ -28,20 +25,24 @@ import WorkspacePickerDialog from "$components/cloud/WorkspacePickerDialog.svelt
 import StudioPage from "$components/layout/StudioPage.svelte";
 import {
 	AssetCard,
+	LibraryCardMenu,
 	LibraryEmpty,
+	LibraryEntryDialogs,
 	LibraryError,
+	LibraryRefreshButton,
 	LibrarySearch,
 	LibrarySkeletonGrid,
 	LibrarySortSelect,
 	LibraryViewToggle,
 	SelectionBar,
 } from "$components/library";
-import { ConfirmDialog, PlayerDialog, RenameDialog } from "$components/recast";
+import { PlayerDialog } from "$components/recast";
 import RecastMark from "$components/recast-mark.svelte";
 import { listExports, openFileLocation, type RecordingEntry } from "$lib/ipc";
 import { cardShellClass, listClass } from "$lib/library/card-styles";
 import { createLibraryPage } from "$lib/library/library-page.svelte";
 import { canReportCount } from "$lib/library/status";
+import { copyLink, openExternal } from "$lib/links";
 import { morph } from "$lib/morph";
 import { isShareSupported, shareRecording } from "$lib/share";
 import { shareTargetFor } from "$lib/share-target";
@@ -128,26 +129,14 @@ function beginCloudShare(path: string, title: string, workspaceId: string | unde
 	requestAnimationFrame(() => cloudShare.setForeground(path));
 }
 
-async function copyCloudLink(entry: RecordingEntry) {
+function copyCloudLink(entry: RecordingEntry) {
 	const record = cloudShare.getRecordForPath(entry.path);
-	if (!record) return;
-	try {
-		await navigator.clipboard.writeText(record.shareUrl);
-		toast.success("Share link copied.");
-	} catch (e) {
-		toast.error(`Could not copy link: ${e}`);
-	}
+	if (record) void copyLink(record.shareUrl, "Share link copied.");
 }
 
-async function openCloudLink(entry: RecordingEntry) {
+function openCloudLink(entry: RecordingEntry) {
 	const record = cloudShare.getRecordForPath(entry.path);
-	if (!record) return;
-	try {
-		const { openUrl } = await import("@tauri-apps/plugin-opener");
-		await openUrl(record.shareUrl);
-	} catch {
-		window.open(record.shareUrl, "_blank", "noopener");
-	}
+	if (record) void openExternal(record.shareUrl);
 }
 
 async function forgetCloudShare(entry: RecordingEntry) {
@@ -187,32 +176,20 @@ async function shareEntry(entry: RecordingEntry) {
 	}
 }
 
-async function copyDriveLink(entry: RecordingEntry) {
-	const record = gdrive.getRecordForPath(entry.path);
-	if (!record?.webViewLink) {
-		toast.error("No Drive link recorded for this file.");
-		return;
-	}
-	try {
-		await navigator.clipboard.writeText(record.webViewLink);
-		toast.success("Drive link copied.");
-	} catch (e) {
-		toast.error(`Could not copy link: ${e}`);
-	}
+function driveLink(entry: RecordingEntry): string | null {
+	const link = gdrive.getRecordForPath(entry.path)?.webViewLink;
+	if (!link) toast.error("No Drive link recorded for this file.");
+	return link ?? null;
 }
 
-async function openDriveLink(entry: RecordingEntry) {
-	const record = gdrive.getRecordForPath(entry.path);
-	if (!record?.webViewLink) {
-		toast.error("No Drive link recorded for this file.");
-		return;
-	}
-	try {
-		const { openUrl } = await import("@tauri-apps/plugin-opener");
-		await openUrl(record.webViewLink);
-	} catch {
-		window.open(record.webViewLink, "_blank", "noopener");
-	}
+function copyDriveLink(entry: RecordingEntry) {
+	const link = driveLink(entry);
+	if (link) void copyLink(link, "Drive link copied.");
+}
+
+function openDriveLink(entry: RecordingEntry) {
+	const link = driveLink(entry);
+	if (link) void openExternal(link);
 }
 
 async function forgetDriveLink(entry: RecordingEntry) {
@@ -240,21 +217,7 @@ async function forgetDriveLink(entry: RecordingEntry) {
     </Button>
     <LibrarySortSelect bind:value={lib.sort} noun="exports" />
     <LibraryViewToggle bind:value={lib.view} />
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      onclick={lib.refresh}
-      disabled={lib.isLoading}
-      aria-label="Refresh exports"
-      title="Refresh"
-    >
-      <RefreshCw
-        size={12}
-        class={lib.isLoading
-          ? "motion-safe:animate-spin"
-          : "group-active/button:rotate-90 duration-500"}
-      />
-    </Button>
+    <LibraryRefreshButton loading={lib.isLoading} onRefresh={lib.refresh} noun="exports" />
   {/snippet}
 
   {#if lib.status === "loading"}
@@ -317,25 +280,7 @@ async function forgetDriveLink(entry: RecordingEntry) {
               {/if}
             {/snippet}
             {#snippet actions()}
-              <DropdownMenu.Root>
-                <DropdownMenu.Trigger>
-                  {#snippet child({ props })}
-                    <Button
-                      {...props as Record<string, unknown>}
-                      variant="ghost"
-                      size="icon-sm"
-                      class={cn(
-                        "size-7 opacity-0 transition-opacity duration-200 group-hover/card:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100",
-                        lib.view === "grid" &&
-                          "border border-border/60 bg-background/80 text-foreground/70 backdrop-blur-md hover:bg-background hover:text-foreground",
-                      )}
-                      title="More actions"
-                    >
-                      <MoreHorizontal size={14} />
-                    </Button>
-                  {/snippet}
-                </DropdownMenu.Trigger>
-                <DropdownMenu.Content align="end" size="sm" class="w-50">
+              <LibraryCardMenu view={lib.view} contentClass="w-50">
                   <DropdownMenu.Item
                     onSelect={() => openFileLocation(entry.path)}
                   >
@@ -405,8 +350,7 @@ async function forgetDriveLink(entry: RecordingEntry) {
                   >
                     <Trash2 /> Move to trash
                   </DropdownMenu.Item>
-                </DropdownMenu.Content>
-              </DropdownMenu.Root>
+              </LibraryCardMenu>
             {/snippet}
           </AssetCard>
         </div>
@@ -426,50 +370,13 @@ async function forgetDriveLink(entry: RecordingEntry) {
   />
 {/if}
 
-{#if bulkDeleteOpen}
-  <ConfirmDialog
-    open={true}
-    title={`Move ${lib.selectedCount} export${lib.selectedCount === 1 ? "" : "s"} to trash?`}
-    description="The selected exports will be sent to the recycle bin. You can restore them from there if needed."
-    confirmLabel="Move to trash"
-    variant="destructive"
-    onConfirm={lib.selection.bulkDelete}
-    onOpenChange={(v) => {
-      if (!v) bulkDeleteOpen = false;
-    }}
-  />
-{/if}
-
-{#if renameTarget}
-  <RenameDialog
-    open={true}
-    title="Rename export"
-    label="New filename"
-    initialValue={renameTarget.filename}
-    onSave={async (next) => {
-      await lib.handleRename(renameTarget!, next);
-    }}
-    onOpenChange={(v) => {
-      if (!v) renameTarget = null;
-    }}
-  />
-{/if}
-
-{#if deleteTarget}
-  <ConfirmDialog
-    open={true}
-    title="Move export to trash?"
-    description={`“${deleteTarget.filename}” will be sent to the recycle bin. You can restore it from there if needed.`}
-    confirmLabel="Move to trash"
-    variant="destructive"
-    onConfirm={async () => {
-      await lib.handleDelete(deleteTarget!);
-    }}
-    onOpenChange={(v) => {
-      if (!v) deleteTarget = null;
-    }}
-  />
-{/if}
+<LibraryEntryDialogs
+  {lib}
+  noun="export"
+  bind:bulkDeleteOpen
+  bind:renameTarget
+  bind:deleteTarget
+/>
 
 {#if playTarget}
   <PlayerDialog entry={playTarget} onclose={() => (playTarget = null)} />

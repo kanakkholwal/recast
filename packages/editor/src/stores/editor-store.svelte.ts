@@ -10,7 +10,6 @@ import { type CaptionStyle, DEFAULT_CAPTION_STYLE } from "@recast/captions";
 import { backgroundNeedsShadow, migrateBackgroundValue } from "@recast/design/backgrounds";
 import {
 	cameraOverlayFromState,
-	clampPlacement,
 	keyframesFromMotionSegments,
 } from "../components/_components/camera-overlay.logic";
 import { resolveTokenRgb, resolveTokenRgba } from "../lib/annotations/canvas-tokens";
@@ -45,6 +44,7 @@ import {
 	type CaptionExportOptions,
 	type CursorSettings,
 	cameraPlacementFromPreset,
+	migrateAudioSettings,
 	clampFramePaddingPercent,
 	DEFAULT_ANNOTATION_FILL,
 	DEFAULT_ANNOTATION_RAMP,
@@ -507,21 +507,7 @@ export function createEditorStore() {
 			}
 		}
 		cursorSettings = { ...s.cursorSettings };
-		// Old projects have no per-track volumes; fall back to master so their mix stays 100% system and mic.
-		if (s.audioSettings) {
-			const loaded = s.audioSettings;
-			audioSettings = {
-				volume: loaded.volume,
-				muted: loaded.muted,
-				systemVolume: loaded.systemVolume ?? loaded.volume,
-				systemMuted: loaded.systemMuted ?? loaded.muted,
-				micVolume: loaded.micVolume ?? loaded.volume,
-				micMuted: loaded.micMuted ?? loaded.muted,
-				fadeIn: loaded.fadeIn,
-				fadeOut: loaded.fadeOut,
-				normalizeLoudness: loaded.normalizeLoudness ?? false,
-			};
-		}
+		if (s.audioSettings) audioSettings = migrateAudioSettings(s.audioSettings);
 		// Camera overlay was captured but never restored, which silently destroyed overlay edits on undo.
 		if (s.cameraOverlay) {
 			cameraOverlay = {
@@ -1872,21 +1858,7 @@ export function createEditorStore() {
 		focusEnabled = state.focusEnabled ?? true;
 		shadow = state.shadow ?? shadow;
 		musicClips = (state.musicClips ?? []).map((c) => ({ ...c, source: { ...c.source } }));
-		// Backward-compat (see comment in loadRenderState).
-		if (state.audioSettings) {
-			const loaded = state.audioSettings;
-			audioSettings = {
-				volume: loaded.volume,
-				muted: loaded.muted,
-				systemVolume: loaded.systemVolume ?? loaded.volume,
-				systemMuted: loaded.systemMuted ?? loaded.muted,
-				micVolume: loaded.micVolume ?? loaded.volume,
-				micMuted: loaded.micMuted ?? loaded.muted,
-				fadeIn: loaded.fadeIn,
-				fadeOut: loaded.fadeOut,
-				normalizeLoudness: loaded.normalizeLoudness ?? false,
-			};
-		}
+		if (state.audioSettings) audioSettings = migrateAudioSettings(state.audioSettings);
 		transcript = state.transcript ?? null;
 		captionStyle = state.captionStyle
 			? { ...DEFAULT_CAPTION_STYLE, ...state.captionStyle }

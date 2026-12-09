@@ -7,8 +7,12 @@
  * for annotations, which live in zoomed space). Keep the two separate.
  */
 
+import { handlePositions } from "../../lib/annotations/handles";
 import { framePaddingPixels } from "../../lib/editor/frame-padding";
 import type { VideoMetadata } from "../../stores/editor-store.svelte";
+
+// Pure px math shared with annotation hit-testing; not zoom-aware, so the NOTE above holds.
+export { handlePositions };
 
 type Meta = Pick<VideoMetadata, "width" | "height"> | null | undefined;
 
@@ -36,25 +40,6 @@ export function regionBox(r: { scale: number; centerX: number; centerY: number }
 	const cx = Math.min(Math.max(r.centerX, w / 2), 1 - w / 2);
 	const cy = Math.min(Math.max(r.centerY, h / 2), 1 - h / 2);
 	return { x: cx - w / 2, y: cy - h / 2, w, h };
-}
-
-/** The eight resize-handle anchor points around a px-space rect. */
-export function handlePositions(
-	x: number,
-	y: number,
-	w: number,
-	h: number,
-): Record<Exclude<HandleName, "body">, { x: number; y: number }> {
-	return {
-		nw: { x, y },
-		n: { x: x + w / 2, y },
-		ne: { x: x + w, y },
-		e: { x: x + w, y: y + h / 2 },
-		se: { x: x + w, y: y + h },
-		s: { x: x + w / 2, y: y + h },
-		sw: { x, y: y + h },
-		w: { x, y: y + h / 2 },
-	};
 }
 
 /** Which handle (or "body") a point hits in a px-space rect, or null. `dpr` scales the grab slop per display. */

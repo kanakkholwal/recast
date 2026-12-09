@@ -13,7 +13,7 @@
 
 import { PersistedState, safeStorage } from "@recast/ui/persisted-state";
 import { getInstallId } from "$lib/analytics/identity";
-import { setTelemetryConsent } from "$lib/ipc";
+import { setTelemetryConsent } from "$lib/telemetry-consent-ipc";
 
 export interface DesktopConsent {
 	product: boolean;

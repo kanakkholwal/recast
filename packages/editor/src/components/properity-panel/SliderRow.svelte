@@ -1,53 +1,9 @@
 <script lang="ts">
-import { SliderControl } from "@recast/ui/slider-control";
-import PropRow from "./PropRow.svelte";
+import { SliderRow, type SliderRowProps } from "@recast/ui/slider-row";
+import { cn } from "@recast/ui/utils";
 
-// Dense inline slider: external label + compact track, the one shape every panel uses.
-interface Props {
-	label: string;
-	value: number;
-	min?: number;
-	max?: number;
-	step?: number;
-	unit?: string;
-	/** Surfaced as the track's title tooltip; adds no row height. */
-	description?: string;
-	disabled?: boolean;
-	onstart?: () => void;
-	onchange: (value: number) => void;
-	formatValue?: (value: number, unit: string) => string;
-}
-
-let {
-	label,
-	value,
-	min,
-	max,
-	step,
-	unit = "",
-	description,
-	disabled = false,
-	onstart,
-	onchange,
-	formatValue,
-}: Props = $props();
+// Same row margin as the editor's PropRow.
+let { class: className, ...rest }: SliderRowProps = $props();
 </script>
 
-<PropRow {label}>
-	<SliderControl
-		dense
-		hideLabel
-		class="flex-1"
-		{label}
-		{value}
-		{min}
-		{max}
-		{step}
-		{unit}
-		{description}
-		{disabled}
-		{onstart}
-		{onchange}
-		{formatValue}
-	/>
-</PropRow>
+<SliderRow {...rest} class={cn("mb-2 last:mb-0", className)} />

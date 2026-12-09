@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager};
 use tokio::fs;
 use tokio::io::AsyncWriteExt;
 
-use super::error::{AppError, AppResult};
+use super::error::AppError;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -183,7 +183,7 @@ fn hydrate_from_lock(dir: &Path) -> Vec<HydratedAsset> {
 /// (full-res + thumb) are already on disk. Call at startup before attempting
 /// a network install so the UI can hydrate from cache even when offline.
 #[tauri::command]
-pub fn hydrate_cached_assets(app: AppHandle) -> AppResult<Vec<HydratedAsset>> {
+pub fn hydrate_cached_assets(app: AppHandle) -> Result<Vec<HydratedAsset>, AppError> {
     let dir = assets_dir(&app)?;
     Ok(hydrate_from_lock(&dir))
 }
@@ -192,7 +192,7 @@ pub fn hydrate_cached_assets(app: AppHandle) -> AppResult<Vec<HydratedAsset>> {
 pub async fn ensure_assets_installed(
     app: AppHandle,
     manifest_url: String,
-) -> AppResult<AssetInstallResult> {
+) -> Result<AssetInstallResult, AppError> {
     let dir = assets_dir(&app)?;
     fs::create_dir_all(&dir)
         .await

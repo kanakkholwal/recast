@@ -1936,42 +1936,44 @@ progress=continue
 
 /// The same four fields ffprobe is asked for, read in process. `None` where
 /// there is no such decoder or it cannot open the file, which falls back.
-#[cfg(windows)]
 fn probe_native(path: &Path, size_bytes: u64) -> Option<VideoMetadata> {
-    /// Media Foundation counts in 100 ns units.
-    const TICKS_PER_SECOND: f64 = 10_000_000.0;
+    #[cfg(not(windows))]
+    {
+        let _ = (path, size_bytes);
+        None
+    }
+    #[cfg(windows)]
+    {
+        /// Media Foundation counts in 100 ns units.
+        const TICKS_PER_SECOND: f64 = 10_000_000.0;
 
-    let reader = match recast_codec_mf::VideoReader::open(path) {
-        Ok(reader) => reader,
-        Err(error) => {
-            log::debug!("native probe ({}): {error}", path.display());
-            return None;
-        }
-    };
-    let info = reader.info();
-    let (num, den) = info.frame_rate;
-    Some(VideoMetadata {
-        duration: info.duration as f64 / TICKS_PER_SECOND,
-        width: info.width,
-        height: info.height,
-        // Left at 0 when unstated so `usable` refuses the answer; a stand-in rate would silently pin the export's generators to a rate the file never claimed.
-        fps: match den > 0 && num > 0 {
-            true => f64::from(num) / f64::from(den),
-            false => 0.0,
-        },
-        codec: info.codec.clone(),
-        size_bytes,
-    })
+        let reader = match recast_codec_mf::VideoReader::open(path) {
+            Ok(reader) => reader,
+            Err(error) => {
+                log::debug!("native probe ({}): {error}", path.display());
+                return None;
+            }
+        };
+        let info = reader.info();
+        let (num, den) = info.frame_rate;
+        Some(VideoMetadata {
+            duration: info.duration as f64 / TICKS_PER_SECOND,
+            width: info.width,
+            height: info.height,
+            // Left at 0 when unstated so `usable` refuses the answer; a stand-in rate would silently pin the export's generators to a rate the file never claimed.
+            fps: match den > 0 && num > 0 {
+                true => f64::from(num) / f64::from(den),
+                false => 0.0,
+            },
+            codec: info.codec.clone(),
+            size_bytes,
+        })
+    }
 }
 
 /// Bumped when a probe answer that used to be cached is no longer trusted, so
 /// stale entries cannot outlive the guard that would now refuse them.
 const PROBE_GENERATION: u64 = 1;
-
-#[cfg(not(windows))]
-fn probe_native(_path: &Path, _size_bytes: u64) -> Option<VideoMetadata> {
-    None
-}
 
 /// A native answer worth using, or `None` to let ffprobe run.
 ///
@@ -2077,26 +2079,28 @@ pub fn probe_video_metadata(path: &Path) -> Result<VideoMetadata, String> {
 
 /// Whether `path` carries an audio track. The in-process reader answers by
 /// opening one, which is what `Ok(None)` from it means.
-#[cfg(windows)]
 fn has_audio_native(path: &Path) -> Option<bool> {
-    use recast_codec_mf::{AudioFormat, AudioReader};
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        None
+    }
+    #[cfg(windows)]
+    {
+        use recast_codec_mf::{AudioFormat, AudioReader};
 
-    let format = AudioFormat {
-        sample_rate: 48_000,
-        channels: 2,
-    };
-    match AudioReader::open(path, format) {
-        Ok(reader) => Some(reader.is_some()),
-        Err(error) => {
-            log::debug!("native audio probe ({}): {error}", path.display());
-            None
+        let format = AudioFormat {
+            sample_rate: 48_000,
+            channels: 2,
+        };
+        match AudioReader::open(path, format) {
+            Ok(reader) => Some(reader.is_some()),
+            Err(error) => {
+                log::debug!("native audio probe ({}): {error}", path.display());
+                None
+            }
         }
     }
-}
-
-#[cfg(not(windows))]
-fn has_audio_native(_path: &Path) -> Option<bool> {
-    None
 }
 
 pub fn has_audio(path: &Path) -> bool {

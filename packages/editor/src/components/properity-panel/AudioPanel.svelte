@@ -17,10 +17,10 @@ import {
 	FADE_PRESETS,
 	type FadePreset,
 } from "./audio-panel.logic";
-import NumberField from "./NumberField.svelte";
+import { NumberField } from "@recast/ui/number-field";
 import PanelSection from "./PanelSection.svelte";
 import PropRow from "./PropRow.svelte";
-import PropSelect from "./PropSelect.svelte";
+import { PropSelect } from "@recast/ui/prop-select";
 import SettingRow from "./SettingRow.svelte";
 
 // A drag pushes undo once at the start, a typed/keyed edit is one undo entry.

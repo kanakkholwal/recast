@@ -9,6 +9,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::error::{AppError, AppResult};
+use super::run_blocking;
 use super::system::write_atomic;
 use super::types::{AppState, CaptionSidecar, ExportRequest};
 use crate::db::Db;
@@ -390,7 +391,7 @@ pub async fn enqueue_export(
     app: AppHandle,
     mut request: ExportRequest,
     state: State<'_, AppState>,
-) -> AppResult<Vec<String>> {
+) -> Result<Vec<String>, AppError> {
     // One extra ffprobe per enqueue buys rejecting bad JSON at the IPC door instead of a confusing crash mid-encode.
     let input_path = PathBuf::from(&request.input_path);
     let source_video: PathBuf =
@@ -406,13 +407,11 @@ pub async fn enqueue_export(
         } else {
             input_path.clone()
         };
-    let source_meta = tauri::async_runtime::spawn_blocking({
+    let source_meta = run_blocking("probe_source", {
         let source = source_video.clone();
         move || crate::commands::ffmpeg::probe_video_metadata(&source)
     })
-    .await
-    .map_err(|e| AppError::msg(format!("probe source join error: {e}")))?
-    .map_err(AppError::msg)?;
+    .await?;
     // Auto-repair first: an older project's wall-clock trim_end can sit past the CFR video, which the strict validator rejects.
     let repairs =
         crate::commands::repair_render_state(&mut request.render_state, source_meta.duration);
@@ -457,7 +456,7 @@ pub async fn enqueue_export(
     let created_at = now_millis();
 
     let payload_for_row = payload_path.to_string_lossy().to_string();
-    tauri::async_runtime::spawn_blocking(move || -> AppResult<()> {
+    run_blocking("enqueue_export", move || -> AppResult<()> {
         if let Some(parent) = payload_path.parent() {
             std::fs::create_dir_all(parent)
                 .map_err(|e| AppError::msg(format!("create export_queue dir: {e}")))?;
@@ -479,8 +478,7 @@ pub async fn enqueue_export(
         .map_err(|e| AppError::msg(format!("insert export job: {e}")))?;
         Ok(())
     })
-    .await
-    .map_err(|e| AppError::msg(format!("enqueue_export join error: {e}")))??;
+    .await?;
 
     state.export_wake.notify_one();
     emit_jobs_changed(&app);
@@ -495,7 +493,7 @@ pub async fn enqueue_export(
 pub async fn save_browser_export_video(
     app: AppHandle,
     request: tauri::ipc::Request<'_>,
-) -> AppResult<String> {
+) -> Result<String, AppError> {
     let bytes: Vec<u8> = match request.body() {
         tauri::ipc::InvokeBody::Raw(bytes) => bytes.clone(),
         tauri::ipc::InvokeBody::Json(serde_json::Value::Array(arr)) => arr
@@ -513,7 +511,7 @@ pub async fn save_browser_export_video(
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     let path = dir.join(format!("browser-{stamp}.mp4"));
-    tauri::async_runtime::spawn_blocking(move || -> AppResult<String> {
+    run_blocking("save_browser_export_video", move || -> AppResult<String> {
         std::fs::create_dir_all(&dir)
             .map_err(|e| AppError::msg(format!("create browser-videos dir: {e}")))?;
         std::fs::write(&path, &bytes)
@@ -521,43 +519,44 @@ pub async fn save_browser_export_video(
         Ok(path.to_string_lossy().to_string())
     })
     .await
-    .map_err(|e| AppError::msg(format!("save_browser_export_video worker panicked: {e}")))?
 }
 
 /// The whole queue (queued, running, and undismissed terminal jobs), oldest first.
 #[tauri::command]
-pub async fn list_export_jobs(state: State<'_, AppState>) -> AppResult<Vec<ExportJobDto>> {
+pub async fn list_export_jobs(state: State<'_, AppState>) -> Result<Vec<ExportJobDto>, AppError> {
     let db = state.db.clone();
-    tauri::async_runtime::spawn_blocking(move || -> AppResult<Vec<ExportJobDto>> {
-        db.with(|c| {
-            let mut stmt = c.prepare(
-                "SELECT id, filename, source_path, status, phase, progress, \
+    run_blocking(
+        "list_export_jobs",
+        move || -> AppResult<Vec<ExportJobDto>> {
+            db.with(|c| {
+                let mut stmt = c.prepare(
+                    "SELECT id, filename, source_path, status, phase, progress, \
                         output_path, error, created_at, started_at, finished_at \
                  FROM export_jobs ORDER BY created_at ASC",
-            )?;
-            let rows = stmt
-                .query_map([], |r| {
-                    Ok(ExportJobDto {
-                        id: r.get(0)?,
-                        filename: r.get(1)?,
-                        file_path: r.get(2)?,
-                        status: r.get(3)?,
-                        phase: r.get(4)?,
-                        progress: r.get(5)?,
-                        path: r.get(6)?,
-                        error: r.get(7)?,
-                        created_at: r.get(8)?,
-                        started_at: r.get(9)?,
-                        finished_at: r.get(10)?,
-                    })
-                })?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            Ok(rows)
-        })
-        .map_err(|e| AppError::msg(format!("list export jobs: {e}")))
-    })
+                )?;
+                let rows = stmt
+                    .query_map([], |r| {
+                        Ok(ExportJobDto {
+                            id: r.get(0)?,
+                            filename: r.get(1)?,
+                            file_path: r.get(2)?,
+                            status: r.get(3)?,
+                            phase: r.get(4)?,
+                            progress: r.get(5)?,
+                            path: r.get(6)?,
+                            error: r.get(7)?,
+                            created_at: r.get(8)?,
+                            started_at: r.get(9)?,
+                            finished_at: r.get(10)?,
+                        })
+                    })?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                Ok(rows)
+            })
+            .map_err(|e| AppError::msg(format!("list export jobs: {e}")))
+        },
+    )
     .await
-    .map_err(|e| AppError::msg(format!("list_export_jobs join error: {e}")))?
 }
 
 enum CancelAction {
@@ -574,10 +573,10 @@ pub async fn cancel_export_job(
     app: AppHandle,
     id: String,
     state: State<'_, AppState>,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let db = state.db.clone();
     let id_for_db = id.clone();
-    let action = tauri::async_runtime::spawn_blocking(move || -> AppResult<CancelAction> {
+    let action = run_blocking("cancel_export_job", move || -> AppResult<CancelAction> {
         db.with(|c| {
             let status: Option<String> = c
                 .query_row(
@@ -610,8 +609,7 @@ pub async fn cancel_export_job(
         })
         .map_err(|e| AppError::msg(format!("cancel export job: {e}")))
     })
-    .await
-    .map_err(|e| AppError::msg(format!("cancel_export_job join error: {e}")))??;
+    .await?;
 
     match action {
         CancelAction::RemovedQueued(payload) => {
@@ -637,27 +635,29 @@ pub async fn dismiss_export_job(
     app: AppHandle,
     id: String,
     state: State<'_, AppState>,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let db = state.db.clone();
-    let payload = tauri::async_runtime::spawn_blocking(move || -> AppResult<Option<String>> {
-        db.with(|c| {
-            let payload: Option<String> = c
-                .query_row(
-                    "SELECT payload_path FROM export_jobs WHERE id = ? AND status != 'running'",
+    let payload = run_blocking(
+        "dismiss_export_job",
+        move || -> AppResult<Option<String>> {
+            db.with(|c| {
+                let payload: Option<String> = c
+                    .query_row(
+                        "SELECT payload_path FROM export_jobs WHERE id = ? AND status != 'running'",
+                        [&id],
+                        |r| r.get(0),
+                    )
+                    .optional()?;
+                c.execute(
+                    "DELETE FROM export_jobs WHERE id = ? AND status != 'running'",
                     [&id],
-                    |r| r.get(0),
-                )
-                .optional()?;
-            c.execute(
-                "DELETE FROM export_jobs WHERE id = ? AND status != 'running'",
-                [&id],
-            )?;
-            Ok(payload)
-        })
-        .map_err(|e| AppError::msg(format!("dismiss export job: {e}")))
-    })
-    .await
-    .map_err(|e| AppError::msg(format!("dismiss_export_job join error: {e}")))??;
+                )?;
+                Ok(payload)
+            })
+            .map_err(|e| AppError::msg(format!("dismiss export job: {e}")))
+        },
+    )
+    .await?;
 
     if let Some(p) = payload {
         let _ = std::fs::remove_file(p);
@@ -673,9 +673,9 @@ pub async fn retry_export_job(
     app: AppHandle,
     id: String,
     state: State<'_, AppState>,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let db = state.db.clone();
-    let requeued = tauri::async_runtime::spawn_blocking(move || -> AppResult<bool> {
+    let requeued = run_blocking("retry_export_job", move || -> AppResult<bool> {
         db.with(|c| {
             let n = c.execute(
                 "UPDATE export_jobs \
@@ -688,8 +688,7 @@ pub async fn retry_export_job(
         })
         .map_err(|e| AppError::msg(format!("retry export job: {e}")))
     })
-    .await
-    .map_err(|e| AppError::msg(format!("retry_export_job join error: {e}")))??;
+    .await?;
 
     if requeued {
         state.export_wake.notify_one();

@@ -16,6 +16,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { onMount } from "svelte";
 import { cubicOut } from "svelte/easing";
 import { scale } from "svelte/transition";
+import TransparentWindowStyle from "$components/layout/TransparentWindowStyle.svelte";
 import { profilesStore } from "$lib/stores/profiles.svelte";
 import { wrapIndex } from "$lib/util/wrap-index";
 import { parseSelectedParam, summarize } from "./profile-picker.logic";
@@ -229,22 +230,4 @@ function handleKeydown(e: KeyboardEvent) {
   </footer>
 </div>
 
-<style>
-  :global(html) {
-    background: transparent !important;
-    scrollbar-width: none;
-    scrollbar-gutter: auto !important;
-    overflow: hidden;
-  }
-  :global(body) {
-    background: transparent !important;
-    overflow: hidden;
-    margin: 0;
-  }
-  :global(html::-webkit-scrollbar),
-  :global(body::-webkit-scrollbar) {
-    width: 0;
-    height: 0;
-    display: none;
-  }
-</style>
+<TransparentWindowStyle />

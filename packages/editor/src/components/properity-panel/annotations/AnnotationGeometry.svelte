@@ -11,7 +11,7 @@ import { cn } from "@recast/ui/utils";
 import { isBoxKind } from "../../../lib/annotations/kind-groups";
 import { normaliseBox } from "../../../lib/annotations/uv";
 import type { Annotation, EditorStore } from "../../../stores/editor-store.svelte";
-import DraggableValue from "../DraggableValue.svelte";
+import { NumberField } from "@recast/ui/number-field";
 import PanelSection from "../PanelSection.svelte";
 import PropRow from "../PropRow.svelte";
 import { alignTarget } from "./annotation-geometry.logic";
@@ -88,22 +88,22 @@ const ALIGN_BTN =
     {#if isArrow && annotation.kind.kind === "arrow"}
       {@const k = annotation.kind}
       <PropRow label="Start">
-        <DraggableValue class="flex-1" label="X" value={k.x1 * 100} step={0.5} decimals={1} suffix="%" {...field((v) => applyArrow({ x1: v }))} />
-        <DraggableValue class="flex-1" label="Y" value={k.y1 * 100} step={0.5} decimals={1} suffix="%" {...field((v) => applyArrow({ y1: v }))} />
+        <NumberField class="flex-1" label="X" glyph="X" value={k.x1 * 100} step={0.5} decimals={1} suffix="%" {...field((v) => applyArrow({ x1: v }))} />
+        <NumberField class="flex-1" label="Y" glyph="Y" value={k.y1 * 100} step={0.5} decimals={1} suffix="%" {...field((v) => applyArrow({ y1: v }))} />
       </PropRow>
       <PropRow label="End">
-        <DraggableValue class="flex-1" label="X" value={k.x2 * 100} step={0.5} decimals={1} suffix="%" {...field((v) => applyArrow({ x2: v }))} />
-        <DraggableValue class="flex-1" label="Y" value={k.y2 * 100} step={0.5} decimals={1} suffix="%" {...field((v) => applyArrow({ y2: v }))} />
+        <NumberField class="flex-1" label="X" glyph="X" value={k.x2 * 100} step={0.5} decimals={1} suffix="%" {...field((v) => applyArrow({ x2: v }))} />
+        <NumberField class="flex-1" label="Y" glyph="Y" value={k.y2 * 100} step={0.5} decimals={1} suffix="%" {...field((v) => applyArrow({ y2: v }))} />
       </PropRow>
     {:else if isBoxKind(annotation.kind)}
       {@const k = annotation.kind}
       <PropRow label="Position">
-        <DraggableValue class="flex-1" label="X" value={k.x * 100} step={0.5} decimals={1} suffix="%" {...field((v) => applyBox({ x: v }))} />
-        <DraggableValue class="flex-1" label="Y" value={k.y * 100} step={0.5} decimals={1} suffix="%" {...field((v) => applyBox({ y: v }))} />
+        <NumberField class="flex-1" label="X" glyph="X" value={k.x * 100} step={0.5} decimals={1} suffix="%" {...field((v) => applyBox({ x: v }))} />
+        <NumberField class="flex-1" label="Y" glyph="Y" value={k.y * 100} step={0.5} decimals={1} suffix="%" {...field((v) => applyBox({ y: v }))} />
       </PropRow>
       <PropRow label="Size">
-        <DraggableValue class="flex-1" label="W" value={k.w * 100} step={0.5} decimals={1} suffix="%" {...field((v) => applyBox({ w: v }))} />
-        <DraggableValue class="flex-1" label="H" value={k.h * 100} step={0.5} decimals={1} suffix="%" {...field((v) => applyBox({ h: v }))} />
+        <NumberField class="flex-1" label="W" glyph="W" value={k.w * 100} step={0.5} decimals={1} suffix="%" {...field((v) => applyBox({ w: v }))} />
+        <NumberField class="flex-1" label="H" glyph="H" value={k.h * 100} step={0.5} decimals={1} suffix="%" {...field((v) => applyBox({ h: v }))} />
       </PropRow>
     {/if}
 

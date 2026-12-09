@@ -6,8 +6,10 @@ use chrono::{Local, TimeZone};
 use tauri::{Emitter, State};
 
 use super::error::{AppError, AppResult};
+use super::run_blocking;
 use super::system::get_active_output_dir;
 use super::types::{AppState, RecordingEntry, RecordingStartResult};
+use crate::camera::session::CameraGeometry;
 use crate::capture::{CaptureTarget, RegionRect};
 use crate::project::v3::ProjectWriteRequest;
 use crate::project::{ProjectMediaMetadata, ProjectMetadata, ProjectVideoMetadata};
@@ -43,7 +45,7 @@ pub async fn start_recording(
     region: Option<RegionRect>,
     options: Option<RecordingOptions>,
     state: State<'_, AppState>,
-) -> AppResult<RecordingStartResult> {
+) -> Result<RecordingStartResult, AppError> {
     // All blocking: enumeration can stall, Wayland negotiates a portal dialog, and start() spawns processes. Sync commands run on the UI thread on macOS and Linux.
     let manager = state.recording_manager.clone();
     let output_dir = get_active_output_dir(&state);
@@ -100,7 +102,7 @@ pub async fn start_recording(
 pub async fn stop_recording(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
-) -> AppResult<String> {
+) -> Result<String, AppError> {
     // `stop()` joins threads, finalizes the muxer and zips to disk; run inline on macOS's UI thread this froze the window after every recording.
     let manager = state.recording_manager.clone();
     let dest = recasts_dir(&state);
@@ -204,17 +206,17 @@ pub async fn stop_recording(
 }
 
 #[tauri::command]
-pub fn pause_recording(state: State<'_, AppState>) -> AppResult<()> {
+pub fn pause_recording(state: State<'_, AppState>) -> Result<(), AppError> {
     Ok(state.recording_manager.pause()?)
 }
 
 #[tauri::command]
-pub fn resume_recording(state: State<'_, AppState>) -> AppResult<()> {
+pub fn resume_recording(state: State<'_, AppState>) -> Result<(), AppError> {
     Ok(state.recording_manager.resume()?)
 }
 
 #[tauri::command]
-pub fn is_recording_paused(state: State<'_, AppState>) -> AppResult<bool> {
+pub fn is_recording_paused(state: State<'_, AppState>) -> Result<bool, AppError> {
     Ok(state.recording_manager.is_paused())
 }
 
@@ -222,7 +224,7 @@ pub fn is_recording_paused(state: State<'_, AppState>) -> AppResult<bool> {
 pub fn update_camera_preview_state(
     state: CameraPreviewUpdate,
     app_state: State<'_, AppState>,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     Ok(app_state
         .recording_manager
         .update_camera_preview_state(state)?)
@@ -234,8 +236,8 @@ pub fn update_camera_preview_state(
 pub async fn start_camera_preview(
     device: String,
     on_frame: Channel<tauri::ipc::InvokeResponseBody>,
-) -> AppResult<crate::camera::session::CameraGeometry> {
-    tauri::async_runtime::spawn_blocking(move || {
+) -> Result<CameraGeometry, AppError> {
+    run_blocking("start_camera_preview", move || {
         crate::camera::session::start(
             &device,
             Box::new(move |frame| {
@@ -244,18 +246,17 @@ pub async fn start_camera_preview(
         )
     })
     .await
-    .map_err(|e| AppError::msg(format!("start_camera_preview join error: {e}")))?
-    // `{:#}` for the whole chain: the outer message hides why the open failed.
-    .map_err(|e| AppError::msg(format!("{e:#}")))
 }
 
 /// Release the camera held by `session`. Ignores a stale token, so the preview
 /// window being replaced cannot close the camera its replacement just opened.
 #[tauri::command]
-pub async fn stop_camera_preview(session: u64) -> AppResult<()> {
-    tauri::async_runtime::spawn_blocking(move || crate::camera::session::stop(session))
-        .await
-        .map_err(|e| AppError::msg(format!("stop_camera_preview join error: {e}")))
+pub async fn stop_camera_preview(session: u64) -> Result<(), AppError> {
+    run_blocking("stop_camera_preview", move || {
+        crate::camera::session::stop(session);
+        Ok::<_, AppError>(())
+    })
+    .await
 }
 
 /// Copies a `.recast` archive into the recordings folder and converts it to a project directory there.
@@ -264,16 +265,16 @@ pub async fn stop_camera_preview(session: u64) -> AppResult<()> {
 pub async fn import_project_archive(
     state: State<'_, AppState>,
     archive_path: String,
-) -> AppResult<String> {
+) -> Result<String, AppError> {
     let dir = recasts_dir(&state);
-    tauri::async_runtime::spawn_blocking(move || {
+    run_blocking("import", move || {
         let source = PathBuf::from(&archive_path);
         let stem = source
             .file_stem()
             .and_then(|s| s.to_str())
             .ok_or_else(|| AppError::msg("that file has no name"))?;
         fs::create_dir_all(&dir).map_err(|e| AppError::msg(format!("{e}")))?;
-        let dest = free_path(&dir, stem);
+        let dest = super::unique_path(&dir, stem, "recast");
         fs::copy(&source, &dest).map_err(|e| AppError::msg(format!("copying the archive: {e}")))?;
         if let Err(e) = crate::project::v3::import_archive(&dest) {
             let _ = fs::remove_file(&dest);
@@ -281,39 +282,25 @@ pub async fn import_project_archive(
         }
         // The conversion keeps the copy as `.bak`; the user still has the original they picked.
         let _ = fs::remove_file(dest.with_extension("recast.bak"));
-        Ok(dest.to_string_lossy().to_string())
+        Ok(dest.to_string_lossy().into_owned())
     })
     .await
-    .map_err(|e| AppError::msg(format!("import task panicked: {e}")))?
-}
-
-/// `Name.recast`, or `Name (2).recast` and up, so an import never lands on a project already there.
-fn free_path(dir: &Path, stem: &str) -> PathBuf {
-    let first = dir.join(format!("{stem}.recast"));
-    if !first.exists() {
-        return first;
-    }
-    (2..)
-        .map(|n| dir.join(format!("{stem} ({n}).recast")))
-        .find(|p| !p.exists())
-        .unwrap_or(first)
 }
 
 // Async plus spawn_blocking: the scan stats every file, hundreds of ms on a big library, and a sync command runs on the UI thread.
 #[tauri::command]
-pub async fn list_recasts(state: State<'_, AppState>) -> AppResult<Vec<RecordingEntry>> {
+pub async fn list_recasts(state: State<'_, AppState>) -> Result<Vec<RecordingEntry>, AppError> {
     let dir = recasts_dir(&state);
-    tauri::async_runtime::spawn_blocking(move || list_files_by_ext(&dir, &["recast"]))
-        .await
-        .map_err(|e| AppError::msg(format!("list_recasts join error: {e}")))?
+    run_blocking("list_recasts", move || list_files_by_ext(&dir, &["recast"])).await
 }
 
 #[tauri::command]
-pub async fn list_exports(state: State<'_, AppState>) -> AppResult<Vec<RecordingEntry>> {
+pub async fn list_exports(state: State<'_, AppState>) -> Result<Vec<RecordingEntry>, AppError> {
     let dir = exports_dir(&state);
-    tauri::async_runtime::spawn_blocking(move || list_files_by_ext(&dir, &["mp4", "webm", "gif"]))
-        .await
-        .map_err(|e| AppError::msg(format!("list_exports join error: {e}")))?
+    run_blocking("list_exports", move || {
+        list_files_by_ext(&dir, &["mp4", "webm", "gif"])
+    })
+    .await
 }
 
 /// WebVTT for the caption sidecar next to `media_path` (e.g. `foo.mp4` →
@@ -321,12 +308,13 @@ pub async fn list_exports(state: State<'_, AppState>) -> AppResult<Vec<Recording
 /// file's captions with no loaded project. Off the main thread (a sync command
 /// would freeze the macOS WebView).
 #[tauri::command]
-pub async fn caption_sidecar_vtt(media_path: String) -> AppResult<Option<String>> {
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::transcription::subtitles::read_caption_sidecar(std::path::Path::new(&media_path))
+pub async fn caption_sidecar_vtt(media_path: String) -> Result<Option<String>, AppError> {
+    run_blocking("caption_sidecar_vtt", move || {
+        Ok::<_, AppError>(crate::transcription::subtitles::read_caption_sidecar(
+            Path::new(&media_path),
+        ))
     })
     .await
-    .map_err(|e| AppError::msg(format!("caption_sidecar_vtt join error: {e}")))
 }
 
 /// One pass over `dir`, collecting any file whose extension is in `exts`, newest-first by mtime.
@@ -392,16 +380,18 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path();
 
-        let first = free_path(dir, "Take");
+        let first = crate::commands::unique_path(dir, "Take", "recast");
         assert_eq!(first.file_name().unwrap(), "Take.recast");
         fs::create_dir_all(&first).unwrap();
-        let second = free_path(dir, "Take");
+        let second = crate::commands::unique_path(dir, "Take", "recast");
         fs::create_dir_all(&second).unwrap();
 
-        assert_eq!(second.file_name().unwrap(), "Take (2).recast");
+        assert_eq!(second.file_name().unwrap(), "Take (1).recast");
         assert_eq!(
-            free_path(dir, "Take").file_name().unwrap(),
-            "Take (3).recast"
+            crate::commands::unique_path(dir, "Take", "recast")
+                .file_name()
+                .unwrap(),
+            "Take (2).recast"
         );
     }
 

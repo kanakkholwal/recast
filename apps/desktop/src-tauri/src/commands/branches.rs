@@ -8,6 +8,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use super::editor::ValidationIssue;
 use super::editor_session::now_ms;
 use super::error::{AppError, AppResult};
+use super::run_blocking;
 use super::types::AppState;
 use crate::agent::check::ProjectFacts;
 use crate::agent::guard;
@@ -460,12 +461,11 @@ where
     T: Send + 'static,
     F: FnOnce(&BranchService<'_>) -> AppResult<T> + Send + 'static,
 {
-    tauri::async_runtime::spawn_blocking(move || {
+    run_blocking("branch", move || {
         let state = app.state::<AppState>();
         job(&BranchService::new(&app, &state))
     })
     .await
-    .map_err(|e| AppError::msg(format!("branch task panicked: {e}")))?
 }
 
 fn parse_id(branch: String) -> AppResult<BranchId> {
@@ -473,7 +473,10 @@ fn parse_id(branch: String) -> AppResult<BranchId> {
 }
 
 #[tauri::command]
-pub async fn list_branches(app: AppHandle, project_path: String) -> AppResult<Vec<BranchSummary>> {
+pub async fn list_branches(
+    app: AppHandle,
+    project_path: String,
+) -> Result<Vec<BranchSummary>, AppError> {
     off_thread(app, move |service| service.list(&project_path)).await
 }
 
@@ -484,7 +487,7 @@ pub async fn create_branch(
     branch: String,
     author: String,
     label: Option<String>,
-) -> AppResult<BranchSummary> {
+) -> Result<BranchSummary, AppError> {
     let id = parse_id(branch)?;
     off_thread(app, move |service| {
         service.create(&project_path, id, author, label)
@@ -501,7 +504,7 @@ pub async fn append_to_branch(
     ops: serde_json::Value,
     expect_seq: Option<u64>,
     expect_base: Option<String>,
-) -> AppResult<Receipt> {
+) -> Result<Receipt, AppError> {
     let id = parse_id(branch)?;
     off_thread(app, move |service| {
         service.append(&project_path, &id, idem_key, ops, expect_seq, expect_base)
@@ -514,7 +517,7 @@ pub async fn diff_branch(
     app: AppHandle,
     project_path: String,
     branch: String,
-) -> AppResult<Vec<FieldChange>> {
+) -> Result<Vec<FieldChange>, AppError> {
     let id = parse_id(branch)?;
     off_thread(app, move |service| service.diff(&project_path, &id)).await
 }
@@ -524,7 +527,7 @@ pub async fn materialize_branch(
     app: AppHandle,
     project_path: String,
     branch: String,
-) -> AppResult<RenderState> {
+) -> Result<RenderState, AppError> {
     let id = parse_id(branch)?;
     off_thread(app, move |service| service.materialize(&project_path, &id)).await
 }
@@ -535,7 +538,7 @@ pub async fn truncate_branch(
     project_path: String,
     branch: String,
     seq: u64,
-) -> AppResult<BranchSummary> {
+) -> Result<BranchSummary, AppError> {
     let id = parse_id(branch)?;
     off_thread(app, move |service| {
         service.truncate(&project_path, &id, seq)
@@ -544,7 +547,11 @@ pub async fn truncate_branch(
 }
 
 #[tauri::command]
-pub async fn discard_branch(app: AppHandle, project_path: String, branch: String) -> AppResult<()> {
+pub async fn discard_branch(
+    app: AppHandle,
+    project_path: String,
+    branch: String,
+) -> Result<(), AppError> {
     let id = parse_id(branch)?;
     off_thread(app, move |service| service.discard(&project_path, &id)).await
 }
@@ -555,7 +562,7 @@ pub async fn apply_branch(
     project_path: String,
     branch: String,
     writer_id: String,
-) -> AppResult<ApplyReport> {
+) -> Result<ApplyReport, AppError> {
     let id = parse_id(branch)?;
     off_thread(app, move |service| {
         service.apply(&project_path, &id, &writer_id)

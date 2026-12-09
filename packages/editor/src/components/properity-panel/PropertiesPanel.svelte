@@ -279,7 +279,7 @@ const tabContentClass = "min-h-0 flex-1 overflow-y-auto px-3 py-3 no-scrollbar";
       {:else if store.activePanel === "variables"}
         <VariablesPanel {store} />
       {:else if store.activePanel === "extensions"}
-        <ExtensionsPanel {store} />
+        <ExtensionsPanel />
       {:else if store.activePanel === "info"}
         <InfoPanel {store} />
       {:else if store.activePanel === "dev"}

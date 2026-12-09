@@ -1,15 +1,5 @@
 <script lang="ts">
-/**
- * Foreground progress for a Google Drive upload, the Drive counterpart of
- * CloudShareDialog. Reads live state from the gdrive store (byte progress +
- * result/error). Minimize keeps the upload running and hands it to the
- * activity center; the store fires success/error toasts either way. Drive
- * uploads can be cancelled, so the running state offers Cancel.
- */
-
 import DialogShell from "@recast/editor/components/dialog/DialogShell.svelte";
-import { formatSize } from "@recast/editor/lib/format/files";
-import { etaLabel } from "@recast/editor/lib/format/time";
 import {
 	AlertTriangle,
 	Ban,
@@ -21,9 +11,18 @@ import {
 } from "@recast/icons";
 import { Button } from "@recast/ui/button";
 import { Input } from "@recast/ui/input";
-import { toast } from "@recast/ui/sonner";
 import UploadProgress from "$components/recast/UploadProgress.svelte";
+import { uploadPercent, uploadTransferLabel } from "$lib/cloud/upload-progress";
+import { copyLink, openExternal } from "$lib/links";
 import { gdrive } from "$lib/stores/gdrive.svelte";
+
+/**
+ * Foreground progress for a Google Drive upload, the Drive counterpart of
+ * CloudShareDialog. Reads live state from the gdrive store (byte progress +
+ * result/error). Minimize keeps the upload running and hands it to the
+ * activity center; the store fires success/error toasts either way. Drive
+ * uploads can be cancelled, so the running state offers Cancel.
+ */
 
 let { uploadId }: { uploadId: string } = $props();
 
@@ -31,21 +30,8 @@ const upload = $derived(gdrive.uploads[uploadId]);
 const fileName = $derived(upload?.fileName ?? "");
 const status = $derived(upload?.status ?? "uploading");
 const link = $derived(upload?.webViewLink ?? "");
-const pct = $derived(
-	upload && upload.totalBytes > 0
-		? Math.min(100, Math.round((upload.bytesSent / upload.totalBytes) * 100))
-		: null,
-);
-// Byte and ETA readout, so a multi-minute upload feels in-control rather than stalled.
-const transferLabel = $derived.by(() => {
-	if (!upload || upload.totalBytes <= 0) return null;
-	const size = `${formatSize(upload.bytesSent)} of ${formatSize(upload.totalBytes)}`;
-	const eta =
-		upload.bytesPerSec && upload.bytesPerSec > 0
-			? etaLabel((upload.totalBytes - upload.bytesSent) / upload.bytesPerSec)
-			: null;
-	return eta ? `${size} · ${eta}` : size;
-});
+const pct = $derived(uploadPercent(upload));
+const transferLabel = $derived(uploadTransferLabel(upload));
 // Determinate once bytes are flowing; a short indeterminate sweep before then.
 const indeterminate = $derived(status === "uploading" && pct == null);
 
@@ -70,22 +56,8 @@ function onClose() {
 	gdrive.dismissUpload(uploadId);
 }
 
-async function copyLink() {
-	try {
-		await navigator.clipboard.writeText(link);
-		toast.success("Drive link copied.");
-	} catch (e) {
-		toast.error(`Couldn't copy: ${e}`);
-	}
-}
-async function openLink() {
-	try {
-		const { openUrl } = await import("@tauri-apps/plugin-opener");
-		await openUrl(link);
-	} catch {
-		window.open(link, "_blank", "noopener");
-	}
-}
+const copyDriveLink = () => copyLink(link, "Drive link copied.");
+const openDriveLink = () => openExternal(link);
 </script>
 
 <DialogShell
@@ -116,10 +88,10 @@ async function openLink() {
 	{#if status === "complete"}
 		<div class="flex items-center gap-2">
 			<Input value={link} readonly aria-label="Drive link" class="h-9 font-mono text-xs" />
-			<Button variant="outline" size="sm" class="h-9 shrink-0 gap-1.5" onclick={copyLink}>
+			<Button variant="outline" size="sm" class="h-9 shrink-0 gap-1.5" onclick={copyDriveLink}>
 				<Link2 class="size-3.5" /> Copy
 			</Button>
-			<Button variant="outline" size="sm" class="h-9 shrink-0 gap-1.5" onclick={openLink}>
+			<Button variant="outline" size="sm" class="h-9 shrink-0 gap-1.5" onclick={openDriveLink}>
 				<ExternalLink class="size-3.5" /> Open
 			</Button>
 		</div>

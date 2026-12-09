@@ -1251,11 +1251,10 @@ const isAnnotationActive = $derived(
 		<TextAnnotationLayer
 			{store}
 			{videoEl}
-			targetEl={previewRectEl}
 			previewTime={smoothPreviewTime ?? undefined}
 		/>
 		<div class="contents transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[annotations-active=true]/preview:opacity-55">
-			<FocusOverlay {store} {videoEl} targetEl={previewRectEl} />
+			<FocusOverlay {store} targetEl={previewRectEl} />
 		</div>
 		<!-- Owns its own video element, synced via store.currentTime. -->
 		<CameraOverlay

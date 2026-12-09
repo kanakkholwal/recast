@@ -6,6 +6,7 @@ export default defineConfig({
 	resolve: {
 		alias: {
 			$lib: fileURLToPath(new URL("./src/lib", import.meta.url)),
+			$bindings: fileURLToPath(new URL("./bindings", import.meta.url)),
 		},
 	},
 	test: {

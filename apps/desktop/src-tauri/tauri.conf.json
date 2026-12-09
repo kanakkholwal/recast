@@ -82,6 +82,31 @@
 		]
 	},
 	"plugins": {
+		"typegen": {
+			"projectPath": "./src",
+			"outputPath": "../bindings",
+			"validationLibrary": "none",
+			"typeMappings": {
+				"PathBuf": "string",
+				"Value": "unknown",
+				"Map<String, Value>": "Record<string, unknown>",
+				"BranchId": "string",
+				"InvokeResponseBody": "ArrayBuffer",
+				"ModelEngine": "\"ggml\" | \"remote\"",
+				"CaptureArea": "{ x: number; y: number; width: number; height: number }",
+				"RenderState": "[import('@recast/editor/render-state').EditorRenderState][0]",
+				"Box<RenderState>": "[import('@recast/editor/render-state').EditorRenderState][0]",
+				"ZoomRegion": "import('@recast/editor/render-state').ZoomRegion",
+				"Box<ZoomRegion>": "import('@recast/editor/render-state').ZoomRegion",
+				"Annotation": "import('@recast/editor/render-state').Annotation",
+				"Box<Annotation>": "import('@recast/editor/render-state').Annotation",
+				"SceneAnimSpec": "import('@recast/editor/lib/scenes/segment-anim').SceneAnimSpec",
+				"TranscriptWord": "import('@recast/captions').TranscriptWord",
+				"Op": "import('@recast/editor/lib/document/types').DocumentOp",
+				"UploadRecord": "types.UploadRecord",
+				"CloudUploadRecord": "types.CloudUploadRecord"
+			}
+		},
 		"deep-link": {
 			"desktop": {
 				"schemes": ["recast"]

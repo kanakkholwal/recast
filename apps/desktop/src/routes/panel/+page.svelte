@@ -1,31 +1,4 @@
 <script lang="ts">
-import { page } from "$app/state";
-import { checkCapability, loadCapabilities } from "$lib/capabilities";
-import {
-	type AudioDeviceInfo,
-	type CameraValidationResult,
-	CAPTURE_INTENT_CHANGED_EVENT,
-	type CaptureIntentState,
-	excludeWindowFromCapture,
-	getAudioDevices,
-	getCameraDevices,
-	getCaptureIntent,
-	getDisplays,
-	getLastSource,
-	pauseRecording,
-	type RecordingOptions,
-	refreshTray,
-	resumeRecording,
-	setCaptureIntent,
-	setLastSource,
-	startRecording,
-	stopRecording,
-	validateCameraSource,
-} from "$lib/ipc";
-import { isBrowserDeviceId } from "$lib/runtime/device-id";
-import { profilesStore } from "$lib/stores/profiles.svelte";
-import { recordingCountdown } from "$lib/stores/recording-countdown.svelte";
-import { spawnOverlayWindow } from "$lib/windows/spawn-overlay";
 import {
 	type BrowserCamera,
 	isVirtualCameraLabel,
@@ -70,6 +43,34 @@ import { onMount } from "svelte";
 import { cubicOut } from "svelte/easing";
 import { Tween } from "svelte/motion";
 import { fade, scale } from "svelte/transition";
+import { page } from "$app/state";
+import TransparentWindowStyle from "$components/layout/TransparentWindowStyle.svelte";
+import { checkCapability, loadCapabilities } from "$lib/capabilities";
+import {
+	type AudioDeviceInfo,
+	CAPTURE_INTENT_CHANGED_EVENT,
+	type CameraValidationResult,
+	type CaptureIntentState,
+	excludeWindowFromCapture,
+	getAudioDevices,
+	getCameraDevices,
+	getCaptureIntent,
+	getDisplays,
+	getLastSource,
+	pauseRecording,
+	type RecordingOptions,
+	refreshTray,
+	resumeRecording,
+	setCaptureIntent,
+	setLastSource,
+	startRecording,
+	stopRecording,
+	validateCameraSource,
+} from "$lib/ipc";
+import { isBrowserDeviceId } from "$lib/runtime/device-id";
+import { profilesStore } from "$lib/stores/profiles.svelte";
+import { recordingCountdown } from "$lib/stores/recording-countdown.svelte";
+import { spawnOverlayWindow } from "$lib/windows/spawn-overlay";
 import LogoWave from "./LogoWave.svelte";
 import {
 	buildCaptureIntent,
@@ -347,16 +348,6 @@ async function refreshCameraValidation(deviceId: string | null) {
 }
 
 onMount(() => {
-	const html = document.documentElement;
-	const body = document.body;
-	html.style.background = "transparent";
-	html.style.overflow = "hidden";
-	html.style.scrollbarGutter = "auto";
-	(html.style as CSSStyleDeclaration & { scrollbarWidth?: string }).scrollbarWidth = "none";
-	body.style.background = "transparent";
-	body.style.overflow = "hidden";
-	body.style.margin = "0";
-
 	const timer = window.setInterval(() => {
 		if (isRecording) now = Date.now();
 	}, 1000);
@@ -1577,3 +1568,5 @@ function phaseOut(node: HTMLElement) {
 		</div>
 	</div>
 </div>
+
+<TransparentWindowStyle />

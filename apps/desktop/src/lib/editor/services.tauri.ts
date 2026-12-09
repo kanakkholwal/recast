@@ -10,11 +10,10 @@ import {
 	cancelTranscription,
 	captionCapabilities,
 	captionFontFile,
-	engineFontBytes,
-	installedFontBytes,
 	deleteCaptionModel,
 	detectSilence,
 	downloadCaptionModel,
+	engineFontBytes,
 	enqueueExport,
 	ensureAssetsInstalled,
 	ensureGoogleFont,
@@ -29,6 +28,7 @@ import {
 	hasTranscribableAudio,
 	hydrateCachedAssets,
 	installExtension,
+	installedFontBytes,
 	listCaptionModels,
 	listInstalledExtensions,
 	openFileLocation,
@@ -39,6 +39,7 @@ import {
 	transcribeProject,
 	uninstallExtension,
 } from "$lib/ipc";
+import { openExternal } from "$lib/links";
 
 /** Assets that are already loadable stay untouched; only real paths go through
  *  the asset protocol. */
@@ -134,10 +135,7 @@ export const tauriEditorServices: EditorServices = {
 	},
 	shell: {
 		openFileLocation,
-		openExternal: async (url) => {
-			const { openUrl } = await import("@tauri-apps/plugin-opener");
-			await openUrl(url);
-		},
+		openExternal,
 	},
 	ocr: {
 		readVideoText,

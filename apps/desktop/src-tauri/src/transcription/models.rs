@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
+use super::remote::RemoteEndpoint;
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -48,7 +49,8 @@ impl Engine {
 /// Where a catalog entry came from. Drives a provenance badge and tells the UI
 /// a model is managed via the Extensions tab rather than the built-in catalog.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
+// camelCase == lowercase for these one-word variants; tauri-typegen only understands camelCase.
+#[serde(rename_all = "camelCase")]
 pub enum ModelSource {
     Builtin,
     Extension,
@@ -117,7 +119,7 @@ pub struct CaptionModel {
     /// Present only for `Engine::Remote` models: the endpoint to POST audio to.
     /// `None` for every local (ggml) model.
     #[serde(default)]
-    pub remote: Option<super::remote::RemoteEndpoint>,
+    pub remote: Option<RemoteEndpoint>,
     // - catalog metadata (picker presentation only; never gates execution) -
     /// What the model can do beyond plain transcription.
     #[serde(default)]
@@ -158,7 +160,8 @@ pub struct ModelCapabilities {
 /// How precisely a model reports WHEN each piece of text was said: a hard requirement, since untimed captions cannot be placed, clipped at a cut, or highlighted.
 /// A `None` model returns bare text that `words.rs` spreads evenly, drifting further out of sync the longer you talk. 34 of the upstream catalog's 65 are `None`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+// camelCase == lowercase for these one-word variants; tauri-typegen only understands camelCase.
+#[serde(rename_all = "camelCase")]
 pub enum TimestampGranularity {
     /// No timing at all — unusable for captions.
     #[default]
@@ -634,5 +637,26 @@ mod tests {
                 m.id
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod wire_case_tests {
+    use super::{ModelSource, TimestampGranularity};
+
+    fn wire<T: serde::Serialize>(value: T) -> String {
+        serde_json::to_string(&value).unwrap()
+    }
+
+    /// These enums were `lowercase`; `camelCase` must keep every variant's wire string identical.
+    #[test]
+    fn one_word_enum_variants_serialize_lowercase() {
+        assert_eq!(wire(ModelSource::Builtin), "\"builtin\"");
+        assert_eq!(wire(ModelSource::Extension), "\"extension\"");
+        assert_eq!(wire(ModelSource::Remote), "\"remote\"");
+        assert_eq!(wire(TimestampGranularity::None), "\"none\"");
+        assert_eq!(wire(TimestampGranularity::Segment), "\"segment\"");
+        assert_eq!(wire(TimestampGranularity::Token), "\"token\"");
+        assert_eq!(wire(TimestampGranularity::Word), "\"word\"");
     }
 }

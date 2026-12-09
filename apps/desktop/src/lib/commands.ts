@@ -18,22 +18,9 @@ import { setModeCircleBlur } from "@recast/ui/theme";
 import { goto } from "$app/navigation";
 import { config } from "$constants/app";
 import { getOutputDir, launchRecordingPanel, openFileLocation } from "$lib/ipc";
+import { openExternal } from "$lib/links";
 import { chordLabel } from "$lib/shortcuts/registry.svelte";
 import type { PaletteCommand } from "$lib/stores/command-palette.svelte";
-
-// `window.open` in WebView2 pops an in-app window instead of the browser; the dynamic import keeps this usable from the web build.
-async function openExternal(url: string) {
-	try {
-		const { openUrl } = await import("@tauri-apps/plugin-opener");
-		await openUrl(url);
-	} catch (e) {
-		try {
-			window.open(url, "_blank", "noopener");
-		} catch {
-			toast.error(`Could not open link: ${e}`);
-		}
-	}
-}
 
 export function buildGlobalCommands(): PaletteCommand[] {
 	return [

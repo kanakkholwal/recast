@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{ipc::Channel, AppHandle, Emitter, Manager};
 
 use super::auth::{cloud_api_url, current_session_token, user_agent};
-use super::error::{AppError, AppResult};
+use super::error::AppError;
 
 // --- HTTP helper: shared base and authed client, reused from the auth module ---
 
@@ -200,7 +200,7 @@ pub async fn recast_cloud_upload(
     // Output-time transcript published as a selectable caption track; None or empty uploads no track.
     captions_transcript: Option<crate::transcription::Transcript>,
     on_event: Channel<CloudUploadEvent>,
-) -> AppResult<CloudShareResult> {
+) -> Result<CloudShareResult, AppError> {
     let token = token_or_err().map_err(|e| fail(&app, &path, e))?;
     let client = cloud_client().map_err(|e| fail(&app, &path, e))?;
     let base = cloud_api_url();
@@ -461,7 +461,7 @@ pub async fn recast_cloud_update_share(
     visibility: Option<String>,
     password: Option<String>,
     expires_at: Option<String>,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let token = token_or_err()?;
     let client = cloud_client()?;
     let base = cloud_api_url();
@@ -540,7 +540,7 @@ pub async fn recast_cloud_delete(
     app: AppHandle,
     recast_id: String,
     path: Option<String>,
-) -> AppResult<()> {
+) -> Result<(), AppError> {
     let token = token_or_err()?;
     let client = cloud_client()?;
     let base = cloud_api_url();
@@ -572,7 +572,7 @@ pub async fn recast_cloud_delete(
 /// List the shares for a recast (owner-only). Returned verbatim as JSON so
 /// the manage UI can render whatever the server provides.
 #[tauri::command]
-pub async fn recast_cloud_list_shares(recast_id: String) -> AppResult<serde_json::Value> {
+pub async fn recast_cloud_list_shares(recast_id: String) -> Result<serde_json::Value, AppError> {
     let token = token_or_err()?;
     let client = cloud_client()?;
     let base = cloud_api_url();
@@ -609,7 +609,7 @@ pub async fn recast_cloud_list_uploads(app: AppHandle) -> HashMap<String, CloudU
 /// for the same reason as `recast_cloud_list_uploads`: keep the manifest
 /// read-modify-write off the UI thread.
 #[tauri::command]
-pub async fn recast_cloud_forget_upload(app: AppHandle, path: String) -> AppResult<()> {
+pub async fn recast_cloud_forget_upload(app: AppHandle, path: String) -> Result<(), AppError> {
     tauri::async_runtime::spawn_blocking(move || forget_path(&app, &path))
         .await
         .map_err(|e| AppError::msg(format!("Forgetting upload failed: {e}")))

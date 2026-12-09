@@ -18,6 +18,7 @@ import { onMount } from "svelte";
 import { cubicOut } from "svelte/easing";
 import { scale } from "svelte/transition";
 import { page } from "$app/state";
+import TransparentWindowStyle from "$components/layout/TransparentWindowStyle.svelte";
 import SourceSelectorSkeleton from "$components/skeletons/SourceSelectorSkeleton.svelte";
 import { getDisplays, getLastSource, getWindows } from "$lib/ipc";
 import {
@@ -488,22 +489,4 @@ function isSelected(source: TargetSource) {
   </footer>
 </div>
 
-<style>
-  :global(html) {
-    background: transparent !important;
-    scrollbar-width: none;
-    scrollbar-gutter: auto !important;
-    overflow: hidden;
-  }
-  :global(body) {
-    background: transparent !important;
-    overflow: hidden;
-    margin: 0;
-  }
-  :global(html::-webkit-scrollbar),
-  :global(body::-webkit-scrollbar) {
-    width: 0;
-    height: 0;
-    display: none;
-  }
-</style>
+<TransparentWindowStyle />

@@ -259,12 +259,12 @@ fn locate_block(body: &str) -> Option<(usize, usize)> {
     Some((start, end))
 }
 
-#[allow(dead_code)] // tests use it on Windows; production use is Unix-only.
+#[cfg_attr(
+    not(unix),
+    expect(dead_code, reason = "tests use it on Windows; production is Unix-only")
+)]
 fn atomic_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let tmp = path.with_extension("recast-tmp");
-    std::fs::write(&tmp, bytes)?;
-    std::fs::rename(&tmp, path)?;
-    Ok(())
+    crate::commands::system::write_atomic(&path.with_extension("recast-tmp"), path, bytes)
 }
 
 /// Apply the install/uninstall block edits to whichever rc files exist on this platform. Returns the list of changes so the caller can surface a per-file status in the UI.

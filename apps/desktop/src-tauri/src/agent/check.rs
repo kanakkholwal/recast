@@ -17,7 +17,8 @@ const SPEED_RANGE: std::ops::RangeInclusive<f64> = 0.25..=4.0;
 const MIN_OUTPUT_SECS: f64 = 1.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+// camelCase == lowercase for these one-word variants; tauri-typegen only understands camelCase.
+#[serde(rename_all = "camelCase")]
 pub enum Severity {
     Error,
     Warning,

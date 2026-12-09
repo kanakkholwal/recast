@@ -9,7 +9,7 @@ use tract_onnx::prelude::*;
 
 use serde::{Deserialize, Serialize};
 
-use crate::commands::error::{AppError, AppResult};
+use crate::commands::error::AppError;
 
 //  Options / output
 
@@ -180,7 +180,7 @@ pub async fn detect_silence(
     microphone_path: Option<String>,
     cursor_path: Option<String>,
     options: Option<SilenceOptions>,
-) -> AppResult<Vec<SilenceSegment>> {
+) -> Result<Vec<SilenceSegment>, AppError> {
     let opts = options.unwrap_or_default();
     tokio::task::spawn_blocking(move || {
         detect_blocking(
@@ -439,14 +439,12 @@ pub async fn extract_waveform(
     audio_path: Option<String>,
     microphone_path: Option<String>,
     buckets: Option<usize>,
-) -> AppResult<Vec<f32>> {
+) -> Result<Vec<f32>, AppError> {
     let buckets = buckets.unwrap_or(2000).clamp(64, 8000);
-    tokio::task::spawn_blocking(move || {
+    crate::commands::run_blocking("waveform", move || {
         waveform_blocking(audio_path.as_deref(), microphone_path.as_deref(), buckets)
     })
     .await
-    .map_err(|e| AppError::msg(format!("waveform task panicked: {e}")))?
-    .map_err(Into::into)
 }
 
 fn waveform_blocking(

@@ -5,7 +5,7 @@ import { registry } from "../../lib/registry";
 import BezierEditor from "../_components/BezierEditor.svelte";
 import PanelSection from "./PanelSection.svelte";
 import PropRow from "./PropRow.svelte";
-import PropSelect from "./PropSelect.svelte";
+import { PropSelect } from "@recast/ui/prop-select";
 
 // One easing control: intent-named presets lead, a live preview shows the feel, and the raw curve stays behind a disclosure.
 interface Props {

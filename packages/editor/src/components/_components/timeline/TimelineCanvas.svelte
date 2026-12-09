@@ -60,7 +60,7 @@ import {
 	type TrackItem,
 } from "../../../lib/timeline/view-model";
 import type { EditorStore } from "../../../stores/editor-store.svelte";
-import NumberField from "../../properity-panel/NumberField.svelte";
+import { NumberField } from "@recast/ui/number-field";
 import PropRow from "../../properity-panel/PropRow.svelte";
 import { effectiveFps } from "./timeline-helpers";
 
@@ -74,6 +74,8 @@ interface Props {
 	tileProvider?: TileProvider | null;
 	/** Bumped by the host when new thumbnails decode, to force a repaint. */
 	filmstripVersion?: number;
+	/** Agent write lock: blocks every edit; play, scrub, zoom and selection stay live. */
+	readOnly?: boolean;
 }
 let {
 	store,
@@ -81,6 +83,7 @@ let {
 	loopEnabled = $bindable(false),
 	tileProvider = null,
 	filmstripVersion = 0,
+	readOnly = false,
 }: Props = $props();
 
 const RULER_HEIGHT = 36;
@@ -1430,12 +1433,12 @@ function onPointerDown(e: PointerEvent) {
 	const x = localX(e);
 	const y = localY(e);
 	// Razor: a press on the lanes splits at the pointer, leaving the blade armed.
-	if (razorMode && y >= RULER_HEIGHT) {
+	if (razorMode && !readOnly && y >= RULER_HEIGHT) {
 		razorSplit(x);
 		return;
 	}
 	// A keyframe diamond: select it, seek to it, and arm a drag to retime it.
-	if (y >= RULER_HEIGHT && startKeyframeDrag(x, y, e)) return;
+	if (!readOnly && y >= RULER_HEIGHT && startKeyframeDrag(x, y, e)) return;
 	// The ruler scrubs to the point; the line itself is grabbable over the lanes.
 	if (y < RULER_HEIGHT || nearPlayhead(x)) {
 		startScrub(x, e);
@@ -1466,6 +1469,7 @@ function trackLaneAt(y: number): TimelineRow | null {
 
 function startClipGesture(clip: TimelineClip, x: number, e: PointerEvent) {
 	selectClip(clip);
+	if (readOnly) return;
 	const zone = edgeZone(clip, x);
 	const startTrim = zone !== "body" && canTrim(clip);
 	const startMove = zone === "body" && canMove(clip);
@@ -1587,8 +1591,10 @@ function menuSetSpeed(v: number) {
 const menuSpeed = $derived(
 	menuClip?.kind === "video" ? store.segmentSpeedAt(Number(menuClip.id)) : 1,
 );
-const menuCanEdit = $derived(menuClip?.kind === "zoom" || menuClip?.kind === "markup");
-const menuCanDelete = $derived(menuClip != null && menuClip.kind !== "caption");
+const menuCanEdit = $derived(
+	!readOnly && (menuClip?.kind === "zoom" || menuClip?.kind === "markup"),
+);
+const menuCanDelete = $derived(!readOnly && menuClip != null && menuClip.kind !== "caption");
 
 // Normalize line/page wheel deltas so a physical mouse wheel pans/zooms like a trackpad (Diffusion's normalizeWheel: LINE≈16px, PAGE≈600px).
 function normDelta(d: number, mode: number): number {
@@ -1620,9 +1626,13 @@ function onWheel(e: WheelEvent) {
 	view = clampScroll(scrollByPixels(view, dx), totalFrames, contentW);
 }
 
+// Keys that change the document; ignored under the agent write lock.
+const EDIT_KEYS = new Set(["Delete", "Backspace", "s", "S", "z", "Z", "[", "]", "c", "C"]);
+
 function onKeyDown(e: KeyboardEvent) {
 	// Transport keys belong to media-controller; the timeline owns editing keys.
 	if (e.metaKey || e.ctrlKey || e.altKey) return;
+	if (readOnly && EDIT_KEYS.has(e.key)) return;
 	switch (e.key) {
 		case "Home":
 			e.preventDefault();
@@ -1828,7 +1838,7 @@ const playheadLabel = $derived(
 				<Button
 					type="button"
 					onclick={splitAtPlayhead}
-					disabled={totalFrames <= 0}
+					disabled={readOnly || totalFrames <= 0}
 					aria-label="Split at playhead"
 					title="Split at playhead (S)"
 					class="text-muted-foreground hover:text-foreground"
@@ -1840,7 +1850,7 @@ const playheadLabel = $derived(
 				<Button
 					type="button"
 					onclick={toggleRazor}
-					disabled={totalFrames <= 0}
+					disabled={readOnly || totalFrames <= 0}
 					aria-label="Razor tool"
 					aria-pressed={razorMode}
 					title="Razor: click a clip to split it (C)"
@@ -1871,7 +1881,7 @@ const playheadLabel = $derived(
 					>
 						<DropdownMenu.Item
 							onSelect={addZoomAtPlayhead}
-							disabled={totalFrames <= 0}
+							disabled={readOnly || totalFrames <= 0}
 							size="sm"
 						>
 							<ZoomIn />
@@ -1883,7 +1893,7 @@ const playheadLabel = $derived(
 						</DropdownMenu.Item>
 						<DropdownMenu.Separator />
 						<DropdownMenu.Sub>
-							<DropdownMenu.SubTrigger size="sm">
+							<DropdownMenu.SubTrigger size="sm" disabled={readOnly}>
 								<Scissors />
 								Trim
 							</DropdownMenu.SubTrigger>
@@ -1933,7 +1943,7 @@ const playheadLabel = $derived(
 							</DropdownMenu.SubContent>
 						</DropdownMenu.Sub>
 						<DropdownMenu.Sub>
-							<DropdownMenu.SubTrigger size="sm">
+							<DropdownMenu.SubTrigger size="sm" disabled={readOnly}>
 								<Upload />
 								Apply on export
 							</DropdownMenu.SubTrigger>
@@ -2034,6 +2044,7 @@ const playheadLabel = $derived(
 										: on
 											? "Show lane"
 											: "Hide lane"}
+									disabled={readOnly}
 									onclick={() => toggleRow(row)}
 								>
 									{#if mute}
@@ -2051,6 +2062,7 @@ const playheadLabel = $derived(
 								<button
 									type="button"
 									class="flex size-6 shrink-0 items-center justify-center rounded-sm opacity-0 transition-opacity group-hover/row:opacity-100 hover:text-foreground"
+									disabled={readOnly}
 									aria-label="Add keyframe at playhead"
 									title="Add keyframe at playhead"
 									onclick={() =>
@@ -2081,6 +2093,7 @@ const playheadLabel = $derived(
 										onDragStart={() =>
 											store.pushUndoState()}
 										onCommit={(v) => setProp(row, v)}
+										disabled={readOnly}
 										class=""
 									/>
 								</PropRow>
@@ -2158,13 +2171,13 @@ const playheadLabel = $derived(
 							/>Hide{/if}
 					</ContextMenu.Item>
 				{/if}
-				{#if menuClip.kind === "markup"}
+				{#if !readOnly && menuClip.kind === "markup"}
 					<ContextMenu.Item onSelect={menuToggleLock}>
 						{#if menuClip.locked}<Unlock />Unlock{:else}<Lock
 							/>Lock{/if}
 					</ContextMenu.Item>
 				{/if}
-				{#if menuClip.kind === "video"}
+				{#if !readOnly && menuClip.kind === "video"}
 					<ContextMenu.Separator />
 					<ContextMenu.Item onSelect={splitAtPlayhead}>
 						<SquareSplitHorizontal />

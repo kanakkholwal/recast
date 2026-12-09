@@ -9,7 +9,7 @@ use reqwest::header;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 
-use super::error::{AppError, AppResult};
+use super::error::AppError;
 use super::system::save_config;
 use super::types::AppState;
 
@@ -331,7 +331,10 @@ fn parse_profile_body(body: &serde_json::Value) -> AuthStatus {
 /// Starts a device-authorization sign-in, returning the user code immediately and spawning a poller that emits `auth:signed-in`, `denied`, `expired` or `error`.
 /// Errors when a flow is already in progress, or when already signed in: the caller should `auth_sign_out` first.
 #[tauri::command]
-pub async fn auth_start(app: AppHandle, state: State<'_, AppState>) -> AppResult<AuthStartResult> {
+pub async fn auth_start(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<AuthStartResult, AppError> {
     // Abort the previous poller first: `store_session_token` is synchronous, so an abort mid-write still leaves a token behind.
     if let Some(prev) = state.auth_poller.lock().take() {
         prev.abort();
@@ -422,7 +425,7 @@ pub async fn auth_start(app: AppHandle, state: State<'_, AppState>) -> AppResult
 /// Aborts the in-flight device-authorization poller; idempotent, returning `Ok(())` whether or not one was running.
 /// Without it the poller outlives Cancel, and a later browser approval would silently sign the desktop in.
 #[tauri::command]
-pub fn auth_cancel(state: State<'_, AppState>) -> AppResult<()> {
+pub fn auth_cancel(state: State<'_, AppState>) -> Result<(), AppError> {
     if let Some(handle) = state.auth_poller.lock().take() {
         handle.abort();
     }
@@ -548,7 +551,7 @@ async fn fetch_status(client: &reqwest::Client, base: &str, token: &str) -> Auth
 /// Current sign-in state, validated against the server; a revoked token reports signed-out and is cleared from the keyring.
 /// A transport failure keeps `signed_in: true` with no identity, since Recast is offline-first; only a 401/403 is authoritative.
 #[tauri::command]
-pub async fn auth_status() -> AppResult<AuthStatus> {
+pub async fn auth_status() -> Result<AuthStatus, AppError> {
     let Some(token) = read_session_token() else {
         return Ok(AuthStatus {
             signed_in: false,
@@ -611,7 +614,7 @@ pub async fn auth_status() -> AppResult<AuthStatus> {
 /// because a stale UI state is worse than a still-valid server session
 /// (which can be revoked from the dashboard's Devices list later).
 #[tauri::command]
-pub async fn auth_sign_out() -> AppResult<()> {
+pub async fn auth_sign_out() -> Result<(), AppError> {
     let token = read_session_token();
     if let Some(token) = token {
         if let Ok(client) = http_client() {
@@ -662,7 +665,7 @@ pub fn set_cloud_api_url(
     app: AppHandle,
     state: State<'_, AppState>,
     url: Option<String>,
-) -> AppResult<CloudApiConfig> {
+) -> Result<CloudApiConfig, AppError> {
     let normalized = match url {
         Some(raw) if !raw.trim().is_empty() => Some(normalize_api_url(&raw).ok_or_else(|| {
             AppError::from("Enter a valid http(s) URL, e.g. https://recast.example.com")

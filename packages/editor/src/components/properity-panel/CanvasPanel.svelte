@@ -38,10 +38,10 @@ import {
 	selectionValueForType,
 } from "./background-picker.logic";
 import GradientBuilder from "./GradientBuilder.svelte";
-import NumberField from "./NumberField.svelte";
+import { NumberField } from "@recast/ui/number-field";
 import PanelSection from "./PanelSection.svelte";
 import PropRow from "./PropRow.svelte";
-import PropSelect from "./PropSelect.svelte";
+import { PropSelect } from "@recast/ui/prop-select";
 
 interface Props {
 	store: EditorStore;

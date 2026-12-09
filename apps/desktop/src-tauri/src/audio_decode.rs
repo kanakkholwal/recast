@@ -31,40 +31,42 @@ pub fn decode_interleaved(path: &Path, rate: u32, channels: u16) -> Result<Vec<f
 
 /// The in-process decoder, or `None` where there is none or a source it cannot
 /// read. `None` is not a failure: the FFmpeg path takes over.
-#[cfg(windows)]
 fn decode_native(inputs: &[&Path], rate: u32) -> Option<Vec<f32>> {
-    use recast_codec_mf::{AudioFormat, AudioReader};
-
-    let format = AudioFormat {
-        sample_rate: rate,
-        channels: 1,
-    };
-    let mut mixed: Vec<f32> = Vec::new();
-    for path in inputs {
-        let mut reader = match AudioReader::open(path, format) {
-            Ok(Some(reader)) => reader,
-            // A source with no audio track contributes silence, as it does to `amix`.
-            Ok(None) => continue,
-            Err(error) => {
-                log::warn!("native audio decode ({}): {error}", path.display());
-                return None;
-            }
-        };
-        let samples = match reader.read_all() {
-            Ok(samples) => samples,
-            Err(error) => {
-                log::warn!("native audio decode ({}): {error}", path.display());
-                return None;
-            }
-        };
-        sum_into(&mut mixed, &samples);
+    #[cfg(not(windows))]
+    {
+        let _ = (inputs, rate);
+        None
     }
-    Some(mixed)
-}
+    #[cfg(windows)]
+    {
+        use recast_codec_mf::{AudioFormat, AudioReader};
 
-#[cfg(not(windows))]
-fn decode_native(_inputs: &[&Path], _rate: u32) -> Option<Vec<f32>> {
-    None
+        let format = AudioFormat {
+            sample_rate: rate,
+            channels: 1,
+        };
+        let mut mixed: Vec<f32> = Vec::new();
+        for path in inputs {
+            let mut reader = match AudioReader::open(path, format) {
+                Ok(Some(reader)) => reader,
+                // A source with no audio track contributes silence, as it does to `amix`.
+                Ok(None) => continue,
+                Err(error) => {
+                    log::warn!("native audio decode ({}): {error}", path.display());
+                    return None;
+                }
+            };
+            let samples = match reader.read_all() {
+                Ok(samples) => samples,
+                Err(error) => {
+                    log::warn!("native audio decode ({}): {error}", path.display());
+                    return None;
+                }
+            };
+            sum_into(&mut mixed, &samples);
+        }
+        Some(mixed)
+    }
 }
 
 /// Adds `samples` onto `mixed`, growing it for a longer source.

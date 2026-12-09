@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resampleLinear } from "../export/audio-export";
+import { resampleLinear } from "./time-stretch";
 import { timeStretch } from "./time-stretch";
 
 const SAMPLE_RATE = 48_000;
