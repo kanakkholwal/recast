@@ -273,7 +273,7 @@ pub async fn import_project_archive(
             .and_then(|s| s.to_str())
             .ok_or_else(|| AppError::msg("that file has no name"))?;
         fs::create_dir_all(&dir).map_err(|e| AppError::msg(format!("{e}")))?;
-        let dest = free_path(&dir, stem);
+        let dest = super::unique_path(&dir, stem, "recast");
         fs::copy(&source, &dest).map_err(|e| AppError::msg(format!("copying the archive: {e}")))?;
         if let Err(e) = crate::project::v3::import_archive(&dest) {
             let _ = fs::remove_file(&dest);
@@ -284,18 +284,6 @@ pub async fn import_project_archive(
         Ok(dest.to_string_lossy().into_owned())
     })
     .await
-}
-
-/// `Name.recast`, or `Name (2).recast` and up, so an import never lands on a project already there.
-fn free_path(dir: &Path, stem: &str) -> PathBuf {
-    let first = dir.join(format!("{stem}.recast"));
-    if !first.exists() {
-        return first;
-    }
-    (2..)
-        .map(|n| dir.join(format!("{stem} ({n}).recast")))
-        .find(|p| !p.exists())
-        .unwrap_or(first)
 }
 
 // Async plus spawn_blocking: the scan stats every file, hundreds of ms on a big library, and a sync command runs on the UI thread.
@@ -391,16 +379,18 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path();
 
-        let first = free_path(dir, "Take");
+        let first = crate::commands::unique_path(dir, "Take", "recast");
         assert_eq!(first.file_name().unwrap(), "Take.recast");
         fs::create_dir_all(&first).unwrap();
-        let second = free_path(dir, "Take");
+        let second = crate::commands::unique_path(dir, "Take", "recast");
         fs::create_dir_all(&second).unwrap();
 
-        assert_eq!(second.file_name().unwrap(), "Take (2).recast");
+        assert_eq!(second.file_name().unwrap(), "Take (1).recast");
         assert_eq!(
-            free_path(dir, "Take").file_name().unwrap(),
-            "Take (3).recast"
+            crate::commands::unique_path(dir, "Take", "recast")
+                .file_name()
+                .unwrap(),
+            "Take (2).recast"
         );
     }
 
